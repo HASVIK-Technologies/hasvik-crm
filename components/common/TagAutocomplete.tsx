@@ -62,7 +62,7 @@ export default function TagAutocomplete({
     setSearch("");
   };
 
-  const currentDisplay = label || selectedLabel || placeholder;
+    const currentDisplay = selected ? (label || selectedLabel || placeholder) : placeholder;
 
   return (
     <div className={cn("w-full", className)}>

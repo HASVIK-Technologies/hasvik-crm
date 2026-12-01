@@ -122,6 +122,7 @@ function FollowupsContent() {
     filters.status,
     filters.fromDate,
     filters.toDate,
+    filters.tagId,
   ]);
 
   const listQuery = useFollowUpsQuery(queryFilters);

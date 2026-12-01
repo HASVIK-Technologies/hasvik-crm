@@ -42,7 +42,28 @@ export default function FollowUpFilters({ filters, setFilter, reset, view }: Pro
   const fields: ResponsiveFilter[] = [
     { key: "business", label: "Lead", active: Boolean(filters.businessId), reset: () => setOption("business"), control: <FollowUpAutocomplete kind="business" value={filters.businessId} label={filters.businessName} onChange={(option) => setOption("business", option)} placeholder="All Leads" /> },
     { key: "assignee", label: "Team member", active: Boolean(filters.assignedTo), reset: () => setOption("user"), control: <AssigneeAutocomplete value={filters.assignedTo} label={filters.assignedToName} onChange={(option) => setOption("user", option)} placeholder="All Team Members" /> },
-    { key: "status", label: "Status", active: Boolean(filters.status), reset: () => setFilter("status", ""), control: <FollowUpStatusSelect value={filters.status} onChange={(value) => setFilter("status", value)} /> },
+        { key: "status", label: "Status", active: Boolean(filters.status), reset: () => setFilter("status", ""), control: <FollowUpStatusSelect value={filters.status} onChange={(value) => setFilter("status", value)} /> },
+    {
+      key: "tag",
+      label: "Tag",
+      active: Boolean(filters.tagId),
+      reset: () => {
+        setFilter("tagId", "");
+        setFilter("tagName", "");
+      },
+      control: (
+        <TagAutocomplete
+          value={filters.tagId}
+          label={filters.tagName}
+          onChange={(id, name) => {
+            setFilter("tagId", id);
+            setFilter("tagName", name ?? "");
+          }}
+          entityType="FOLLOWUP"
+          placeholder="All Tags"
+        />
+      ),
+    },
     { key: "type", label: "Type", active: Boolean(filters.type), reset: () => setFilter("type", ""), control: <Select value={filters.type || "ALL"} onValueChange={(value) => setFilter("type", value === "ALL" ? "" : value)}>
       <SelectTrigger className="w-full bg-white text-xs"><SelectValue /></SelectTrigger>
       <SelectContent className="bg-white"><SelectItem value="ALL">All Types</SelectItem><SelectItem value="CALL">Call</SelectItem><SelectItem value="MEETING">Meeting</SelectItem><SelectItem value="EMAIL">Email</SelectItem><SelectItem value="WHATSAPP">WhatsApp</SelectItem><SelectItem value="OTHER">Other</SelectItem></SelectContent>
