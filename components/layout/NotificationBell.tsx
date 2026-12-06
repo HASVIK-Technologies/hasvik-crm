@@ -68,7 +68,7 @@ export default function NotificationBell() {
     finally { setDeviceBusy(false); }
   };
   return <div ref={root} className={styles.root}>
-    <button ref={trigger} type="button" className={styles.trigger} aria-label={`Notifications, ${unread} unread`} aria-expanded={open} onClick={() => { setOpen(!open); if (!open) { setPage(1); void qc.refetch(); } }}>
+    <button ref={trigger} type="button" className={styles.trigger} aria-label={`Notifications, ${unread} unread`} aria-expanded={open} onClick={() => { setOpen(!open); if (!open) { setPage(1); void qc.refetchQueries({ queryKey: ['notifications'] }); } }}>
       <Bell size={21} aria-hidden="true" />{unread > 0 && <span className={styles.badge}>{unread > 99 ? '99+' : unread}</span>}
     </button>
     {open && <section className={styles.panel} aria-label="Notifications">
