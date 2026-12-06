@@ -28,3 +28,6 @@
 .settings { background: var(--muted); justify-content: flex-end; }
 .settings > span { margin-right: auto; }
 @media (max-width: 640px) { .panel { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; max-height: calc(100dvh - 80px); } }
+
+.item { cursor: pointer; }
+.content > .leadName { color: var(--dashboard-brand-strong, var(--brand-blue)); font-weight: 650; }
