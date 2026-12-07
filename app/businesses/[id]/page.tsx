@@ -32,7 +32,6 @@ import {
   UserRoundCog,
   Globe,
   Mail,
-  FileText,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
 import { useBusinessQuery } from "@/hooks/use-businesses";
@@ -51,6 +50,9 @@ import BusinessDetailsActivity from "@/components/business-details/BusinessDetai
 import { DeactivateBusinessModal } from "@/components/business-details/DeactivateBusinessModal";
 import { useBusinessListStore } from "@/store/business-list-store";
 import AssignBusinessDialog from "@/components/businesses/AssignBusinessDialog";
+import InlineAssignee from "@/components/business-details/InlineAssignee";
+import InlineDescription from "@/components/business-details/InlineDescription";
+import { hasBusinessProfileFields } from "@/lib/business/lead-type";
 import TagAssignmentPicker from "@/components/tags/TagAssignmentPicker";
 import { normalizeHttpUrl } from "@/lib/business/url-validation";
 
@@ -422,11 +424,15 @@ export default function BusinessDetails() {
                 <div className="grid grid-cols-1 divide-y divide-slate-200/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                   <div className="flex min-w-0 items-start gap-3 pb-4 sm:pb-0 sm:pr-5">
                     <Users className="mt-0.5 size-4 shrink-0 text-slate-400" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-xs font-medium text-slate-500">Assigned to</p>
-                      <p className="mt-1 truncate text-sm font-semibold text-slate-800">
-                        {business.assignedToName || business.assignedTo || "Unassigned"}
-                      </p>
+                      {isInactive ? (
+                        <p className="mt-1 truncate text-sm font-semibold text-slate-800">
+                          {business.assignedToName || business.assignedTo || "Unassigned"}
+                        </p>
+                      ) : (
+                        <InlineAssignee business={business} />
+                      )}
                     </div>
                   </div>
                   <div className="flex min-w-0 items-start gap-3 py-4 sm:px-5 sm:py-0">
@@ -473,16 +479,14 @@ export default function BusinessDetails() {
                 </div>
               </div>
 
-              {business.description && (
-                <div className="flex items-start gap-3 border-t border-slate-100 px-5 py-4 sm:px-7">
-                  <FileText className="mt-0.5 size-4 shrink-0 text-slate-400" />
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-slate-500">Description</p>
-                    <p className="mt-1 whitespace-pre-line text-sm leading-6 text-slate-700">
-                      {business.description}
-                    </p>
-                  </div>
-                </div>
+              {/* Only businesses have a description; an inactive lead shows it read-only, and only if there is one. */}
+              {hasBusinessProfileFields(business.category) && (!isInactive || business.description) && (
+                <InlineDescription
+                  key={String(business.id)}
+                  businessId={String(business.id)}
+                  description={business.description ?? ""}
+                  editable={!isInactive}
+                />
               )}
             </CardContent>
           </Card>
