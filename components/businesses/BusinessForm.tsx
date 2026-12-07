@@ -55,6 +55,7 @@ import { normalizeHttpUrl } from "@/lib/business/url-validation";
 import { toBusinessUpdatePayload } from "@/lib/business/update-payload";
 import type { FollowUpType } from "@/types/follow-up";
 import { toDateTimeLocalValue } from "@/lib/forms/date-time";
+import { hasBusinessProfileFields } from "@/lib/business/lead-type";
 import { useAuthStore } from "@/store/auth-store";
 import { useBusinessListStore } from "@/store/business-list-store";
 
@@ -68,7 +69,7 @@ const MAX_FORM_STEP_INDEX = 2;
 // Friendly labels used to build the "Please fill in..." summary banner from
 // whatever react-hook-form's `errors` object contains.
 const FIELD_LABELS: Partial<Record<keyof BusinessFormValues, string>> = {
-  businessName: "Business Name",
+  businessName: "Name",
   category: "Category",
   city: "City",
   state: "State",
@@ -79,7 +80,8 @@ const FIELD_LABELS: Partial<Record<keyof BusinessFormValues, string>> = {
   website: "Website",
   locationUrl: "Location URL",
   followUpType: "Follow-up Type",
-  assignTo: "Assignee",
+  assignTo: "Responsible Person",
+  followUpAssignTo: "Follow-up Assignee",
   nextFollowupDate: "Follow-up Date & Time",
   phoneNumbers: "Phone Number",
   whatsappNumbers: "WhatsApp Number",
@@ -106,13 +108,13 @@ const isBusinessInfoComplete = (values: BusinessFormValues) =>
 const isContactInfoComplete = (values: BusinessFormValues) =>
   isNumberListComplete(values.phoneNumbers) &&
   values.whatsappNumbers.every(
-    (number) => !number.value.trim() || /^\d{10}$/.test(number.value.trim()),
+    (number) => !number.value.trim() || /^\d{10}$/.test(number.value.trim())
   );
 
 const isNumberListComplete = (numbers: BusinessFormValues["phoneNumbers"]) =>
   numbers.some((number) => /^\d{10}$/.test(number.value.trim())) &&
   numbers.every(
-    (number) => !number.value.trim() || /^\d{10}$/.test(number.value.trim()),
+    (number) => !number.value.trim() || /^\d{10}$/.test(number.value.trim())
   );
 
 function OptionalFollowUp({ idPrefix }: { idPrefix: string }) {
@@ -126,11 +128,15 @@ function OptionalFollowUp({ idPrefix }: { idPrefix: string }) {
         render={({ field }) => (
           <label className="flex cursor-pointer items-start gap-3 px-4 py-3.5">
             <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} className="mt-0.5 rounded-none" />
-            <span><span className="block text-sm font-semibold text-slate-900">Schedule the first follow-up</span><span className="mt-0.5 block text-xs text-slate-500">Optional. You can add this later from the business details page.</span></span>
+            <span><span className="block text-sm font-semibold text-slate-900">Schedule the first follow-up</span><span className="mt-0.5 block text-xs text-slate-500">Optional. You can add this later from the lead details page.</span></span>
           </label>
         )}
       />
-      {enabled && <div className="border-t border-slate-200 bg-white p-4"><FollowUpSection idPrefix={idPrefix} /></div>}
+      {enabled && (
+        <div className="border-t border-slate-200 bg-white p-4">
+          <FollowUpSection idPrefix={idPrefix} />
+        </div>
+      )}
     </div>
   );
 }
@@ -157,6 +163,7 @@ function isBusinessFormValues(value: unknown): value is BusinessFormValues {
     "description",
     "followUpType",
     "assignTo",
+    "followUpAssignTo",
     "nextFollowupDate",
     "reminder",
   ];
@@ -168,6 +175,8 @@ function isBusinessFormValues(value: unknown): value is BusinessFormValues {
       typeof values.categoryName === "string") &&
     (values.assignToName === undefined ||
       typeof values.assignToName === "string") &&
+    (values.followUpAssignToName === undefined ||
+      typeof values.followUpAssignToName === "string") &&
     typeof values.addAnother === "boolean" &&
     typeof values.scheduleFollowUp === "boolean" &&
     ["phoneNumbers", "whatsappNumbers"].every(
@@ -177,8 +186,8 @@ function isBusinessFormValues(value: unknown): value is BusinessFormValues {
           (entry) =>
             Boolean(entry) &&
             typeof entry === "object" &&
-            typeof (entry as Record<string, unknown>).value === "string",
-        ),
+            typeof (entry as Record<string, unknown>).value === "string"
+        )
     )
   );
 }
@@ -222,7 +231,7 @@ function clearBusinessFormDraft(key: string) {
 
 function hasBusinessFormChanged(
   values: BusinessFormValues,
-  baseline: BusinessFormValues,
+  baseline: BusinessFormValues
 ) {
   const normalize = (formValues: BusinessFormValues) => ({
     addAnother: formValues.addAnother,
@@ -244,12 +253,16 @@ function hasBusinessFormChanged(
     followUpType: formValues.followUpType,
     assignTo: formValues.assignTo,
     assignToName: formValues.assignToName ?? "",
+    followUpAssignTo: formValues.followUpAssignTo,
+    followUpAssignToName: formValues.followUpAssignToName ?? "",
     nextFollowupDate: formValues.nextFollowupDate,
     reminder: formValues.reminder,
     tagIds: [...(formValues.tagIds ?? [])].sort(),
   });
 
-  return JSON.stringify(normalize(values)) !== JSON.stringify(normalize(baseline));
+  return (
+    JSON.stringify(normalize(values)) !== JSON.stringify(normalize(baseline))
+  );
 }
 
 export default function BusinessForm({
@@ -269,17 +282,21 @@ export default function BusinessForm({
   const targetId = businessId || searchParams.get("id") || undefined;
   const isEditMode = Boolean(targetId);
   const draftUserId = useAuthStore((state) => state.user?.userId);
-  const draftKey = `hasvik-crm:business-form:${draftUserId ?? "anonymous"}:${targetId ?? "new"}`;
+  const draftKey = `hasvik-crm:business-form:${draftUserId ?? "anonymous"}:${
+    targetId ?? "new"
+  }`;
 
   useEffect(() => {
-    if (targetId) useBusinessListStore.getState().highlightBusiness(targetId, true);
+    if (targetId)
+      useBusinessListStore.getState().highlightBusiness(targetId, true);
   }, [targetId]);
 
   // Captured once on mount - this is the snapshot Reset restores to,
   // independent of anything the person types afterward.
-  const [initialSnapshot] = useState<BusinessFormValues>(
-    () => ({ ...defaultBusinessFormValues, ...initialValues }),
-  );
+  const [initialSnapshot] = useState<BusinessFormValues>(() => ({
+    ...defaultBusinessFormValues,
+    ...initialValues,
+  }));
   const [draftBaseline, setDraftBaseline] =
     useState<BusinessFormValues>(initialSnapshot);
 
@@ -312,7 +329,8 @@ export default function BusinessForm({
   // In edit mode this holds the values loaded from the API, so "Reset"
   // can restore them instead of clearing the form.
   const savedValuesRef = useRef<BusinessFormValues | null>(null);
-  const [suppressDraftPersistence, setSuppressDraftPersistence] = useState(false);
+  const [suppressDraftPersistence, setSuppressDraftPersistence] =
+    useState(false);
   const historyGuardRef = useRef<{
     state: Record<string, unknown>;
     url: string;
@@ -324,8 +342,7 @@ export default function BusinessForm({
   >(null);
   const watchedValues = useWatch({ control }) as BusinessFormValues;
   const hasUnsavedChanges =
-    isDraftReady &&
-    hasBusinessFormChanged(watchedValues, draftBaseline);
+    isDraftReady && hasBusinessFormChanged(watchedValues, draftBaseline);
   const hasUnsavedChangesRef = useRef(hasUnsavedChanges);
   useEffect(() => {
     hasUnsavedChangesRef.current = hasUnsavedChanges;
@@ -343,7 +360,7 @@ export default function BusinessForm({
       // Hydrate the form from browser storage after the client mounts.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setCurrentStep(
-        Math.max(0, Math.min(draft.currentStep, MAX_FORM_STEP_INDEX)),
+        Math.max(0, Math.min(draft.currentStep, MAX_FORM_STEP_INDEX))
       );
     }
     setIsDraftReady(true);
@@ -391,12 +408,15 @@ export default function BusinessForm({
       .then((data) => {
         if (!isMounted) return;
         if (!data || !data._id) {
-          setLoadError(`Business with ID #${targetId} not found.`);
+          setLoadError(`Lead with ID #${targetId} not found.`);
           setIsLoadingBusiness(false);
           return;
         }
 
-        if (data.isActive === false || data.status?.toUpperCase() === "INACTIVE") {
+        if (
+          data.isActive === false ||
+          data.status?.toUpperCase() === "INACTIVE"
+        ) {
           router.replace(`/businesses/${targetId}`);
           return;
         }
@@ -437,7 +457,7 @@ export default function BusinessForm({
                 .join(" ") ||
                 undefined) ??
               obj.name ??
-              "",
+              ""
           );
         } else if (typeof rawAssignedTo === "string") {
           assignedToId = rawAssignedTo;
@@ -462,8 +482,7 @@ export default function BusinessForm({
           state: data.state || "",
           pincode: data.pincode || "",
           address: data.address || "",
-          status:
-            data.status || "Active",
+          status: data.status || "Active",
           locationUrl: data.location?.url || "",
           phoneNumbers,
           whatsappNumbers,
@@ -474,16 +493,14 @@ export default function BusinessForm({
           followUpType: (data.followUp?.type as FollowUpType) || "",
           assignTo: assignedToId || "",
           assignToName: assignedToName || "",
-          nextFollowupDate: toDateTimeLocalValue(
-            data.followUp?.scheduledAt || data.nextFollowupDate,
-          ),
+          followUpAssignTo: "",
+          followUpAssignToName: "",
+          nextFollowupDate: toDateTimeLocalValue(),
           reminder:
             data.followUp?.reminderInMinutes === undefined &&
             (data.reminder === undefined || data.reminder === null)
               ? ""
-              : String(
-                  data.followUp?.reminderInMinutes ?? data.reminder,
-                ),
+              : String(data.followUp?.reminderInMinutes ?? data.reminder),
           addAnother: false,
         };
 
@@ -496,7 +513,7 @@ export default function BusinessForm({
         }
         if (draft) {
           setCurrentStep(
-            Math.max(0, Math.min(draft.currentStep, MAX_FORM_STEP_INDEX)),
+            Math.max(0, Math.min(draft.currentStep, MAX_FORM_STEP_INDEX))
           );
         }
         setIsDraftReady(true);
@@ -506,9 +523,9 @@ export default function BusinessForm({
       .catch((err: unknown) => {
         if (!isMounted) return;
         setLoadError(
-          `Unable to load business details: ${
+          `Unable to load lead details: ${
             err instanceof Error ? err.message : "Not found"
-          }`,
+          }`
         );
         setIsDraftReady(true);
         setIsLoadingBusiness(false);
@@ -537,8 +554,7 @@ export default function BusinessForm({
     if (!guard || guard.url !== window.location.href) {
       guard = {
         state: {
-          ...(window.history.state &&
-          typeof window.history.state === "object"
+          ...(window.history.state && typeof window.history.state === "object"
             ? window.history.state
             : {}),
           businessFormHistoryGuard: true,
@@ -666,7 +682,7 @@ export default function BusinessForm({
   const steps = [
     {
       key: "business",
-      title: "Business Information",
+      title: "Lead Information",
       render: (idPrefix: string) => <BusinessInfoSection idPrefix={idPrefix} />,
     },
     {
@@ -674,8 +690,14 @@ export default function BusinessForm({
       title: "Contact & Details",
       render: (idPrefix: string) => (
         <div className="space-y-6">
-          <ContactInfoSection idPrefix={idPrefix} phoneArray={phoneArray} whatsappArray={whatsappArray} />
-          {SHOW_ADDITIONAL_INFORMATION && <AdditionalInfoSection idPrefix={idPrefix} />}
+          <ContactInfoSection
+            idPrefix={idPrefix}
+            phoneArray={phoneArray}
+            whatsappArray={whatsappArray}
+          />
+          {SHOW_ADDITIONAL_INFORMATION && (
+            <AdditionalInfoSection idPrefix={idPrefix} />
+          )}
         </div>
       ),
     },
@@ -715,11 +737,24 @@ export default function BusinessForm({
     setCurrentStep((step) => Math.max(step - 1, 0));
   };
 
-  const onValid = async (values: BusinessFormValues, event?: React.BaseSyntheticEvent) => {
-    const submitter = (event?.nativeEvent as SubmitEvent | undefined)?.submitter as HTMLButtonElement | null;
+  const onValid = async (
+    values: BusinessFormValues,
+    event?: React.BaseSyntheticEvent
+  ) => {
+    const submitter = (event?.nativeEvent as SubmitEvent | undefined)
+      ?.submitter as HTMLButtonElement | null;
     const shouldCloseAfterCreate = submitter?.value === "close";
     setSubmitError(null);
     setIsSubmitting(true);
+
+    // Website and description only exist for businesses; an individual's save leaves them out entirely, so nothing
+    // already stored is changed or cleared.
+    const businessProfile = hasBusinessProfileFields(values.categoryName)
+      ? {
+          website: isEditMode ? normalizeHttpUrl(values.website) || null : normalizeHttpUrl(values.website) || undefined,
+          description: isEditMode ? values.description : values.description || undefined,
+        }
+      : {};
 
     const payload: Record<string, unknown> = {
       name: values.businessName.trim(),
@@ -727,16 +762,11 @@ export default function BusinessForm({
       email: isEditMode
         ? values.email.trim() || null
         : values.email.trim() || undefined,
-      website: isEditMode
-        ? normalizeHttpUrl(values.website) || null
-        : normalizeHttpUrl(values.website) || undefined,
+      ...businessProfile,
       address: values.address.trim() || undefined,
       city: values.city.trim() || undefined,
       state: values.state.trim() || undefined,
       pincode: values.pincode.trim() || undefined,
-      description: isEditMode
-        ? values.description
-        : values.description || undefined,
       phoneNumbers: values.phoneNumbers
         .filter((p) => p.value.trim())
         .map((p, idx) => ({ number: p.value.trim(), isPrimary: idx === 0 })),
@@ -766,7 +796,10 @@ export default function BusinessForm({
       if (isEditMode && targetId) {
         const updatedValues = toBusinessUpdatePayload(values, draftBaseline);
         if (Object.keys(updatedValues).length > 0) {
-          await updateMutation.mutateAsync({ id: targetId, payload: updatedValues });
+          await updateMutation.mutateAsync({
+            id: targetId,
+            payload: updatedValues,
+          });
         }
         setDraftBaseline(values);
         setSuppressDraftPersistence(true);
@@ -804,7 +837,7 @@ export default function BusinessForm({
       setSubmitError(
         err instanceof Error
           ? err.message
-          : "Failed to save business. Please try again.",
+          : "Failed to save lead. Please try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -816,7 +849,7 @@ export default function BusinessForm({
     setSubmitError(
       missing.length > 0
         ? `Please fill in the required fields: ${missing.join(", ")}`
-        : "Please fix the highlighted fields before saving.",
+        : "Please fix the highlighted fields before saving."
     );
   };
 
@@ -826,7 +859,7 @@ export default function BusinessForm({
         <div className="flex flex-col items-center justify-center gap-3">
           <Loader2 className="size-8 animate-spin text-primary" />
           <p className="text-sm font-medium text-[#64748b]">
-            Loading business details...
+            Loading lead details...
           </p>
         </div>
       </Card>
@@ -841,7 +874,7 @@ export default function BusinessForm({
             <AlertCircle className="size-6" />
           </div>
           <h3 className="text-base font-bold text-[#0f172a]">
-            Business Not Found
+            Lead Not Found
           </h3>
           <p className="text-sm text-[#64748b]">{loadError}</p>
           <OutlinedButton
@@ -849,7 +882,7 @@ export default function BusinessForm({
             onClick={() => router.push("/businesses")}
             className="mt-3 gap-2"
           >
-            <ArrowLeft className="size-4" /> Back to Businesses
+            <ArrowLeft className="size-4" /> Back to Leads
           </OutlinedButton>
         </div>
       </Card>
@@ -872,7 +905,7 @@ export default function BusinessForm({
         {isDesktop ? (
           <Card className="overflow-hidden rounded-none border-slate-200 bg-white shadow-sm">
             <CardContent className="px-4 py-5 sm:px-7 sm:py-6 lg:px-8">
-              <FormSection title="Business Information" first>
+              <FormSection title="Lead Information" first>
                 <BusinessInfoSection idPrefix="desktop-" />
               </FormSection>
 
@@ -884,7 +917,7 @@ export default function BusinessForm({
                 />
               </FormSection>
 
-              {SHOW_ADDITIONAL_INFORMATION && (
+              {SHOW_ADDITIONAL_INFORMATION && hasBusinessProfileFields(watchedValues.categoryName) && (
                 <FormSection
                   icon={FileText}
                   title="Additional Information"
@@ -898,7 +931,15 @@ export default function BusinessForm({
                 <BusinessOwnershipSection />
               </FormSection>
 
-              {!isEditMode && <FormSection icon={CalendarPlus} title="First Follow-up" optional><OptionalFollowUp idPrefix="desktop-" /></FormSection>}
+              {!isEditMode && (
+                <FormSection
+                  icon={CalendarPlus}
+                  title="First Follow-up"
+                  optional
+                >
+                  <OptionalFollowUp idPrefix="desktop-" />
+                </FormSection>
+              )}
 
               {!isEditMode && (
                 <div className="sticky bottom-0 z-20 -mx-4 mt-6 flex flex-col-reverse gap-3 border-t border-slate-200 bg-white/95 px-4 py-4 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur sm:-mx-7 sm:flex-row sm:items-center sm:justify-between sm:px-7 lg:-mx-8 lg:px-8">
@@ -908,7 +949,7 @@ export default function BusinessForm({
                     onClick={handleBackToBusinesses}
                     className="w-full sm:w-auto"
                   >
-                    Back to Business
+                    Back to Leads
                   </OutlinedButton>
 
                   <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center">
@@ -926,7 +967,9 @@ export default function BusinessForm({
                       type="submit"
                       size="lg"
                       disabled={
-                        !isFormComplete || (isEditMode && !isDirty) || isSubmitting
+                        !isFormComplete ||
+                        (isEditMode && !isDirty) ||
+                        isSubmitting
                       }
                       className="w-full sm:w-auto"
                       value="stay"
@@ -934,7 +977,15 @@ export default function BusinessForm({
                       <Save className="size-4" />
                       {isSubmitting ? "Saving..." : "Save & add another"}
                     </SaveButton>
-                    <OutlinedButton type="submit" size="lg" value="close" disabled={!isFormComplete || isSubmitting} className="w-full sm:w-auto">Save & close</OutlinedButton>
+                    <OutlinedButton
+                      type="submit"
+                      size="lg"
+                      value="close"
+                      disabled={!isFormComplete || isSubmitting}
+                      className="w-full sm:w-auto"
+                    >
+                      Save & close
+                    </OutlinedButton>
                   </div>
                 </div>
               )}
@@ -963,10 +1014,11 @@ export default function BusinessForm({
                           "flex size-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed",
                           isCompleted &&
                             "border-brand-green bg-brand-green text-secondary-foreground",
-                          isActive && "border-brand-green text-brand-green-strong",
+                          isActive &&
+                            "border-brand-green text-brand-green-strong",
                           !isActive &&
                             !isCompleted &&
-                            "border-[#dce8ee] text-[#8a9eaa] disabled:opacity-50",
+                            "border-[#dce8ee] text-[#8a9eaa] disabled:opacity-50"
                         )}
                       >
                         {isCompleted ? <Check className="size-4" /> : index + 1}
@@ -975,7 +1027,7 @@ export default function BusinessForm({
                         <div
                           className={cn(
                             "mx-2 h-0.5 flex-1 rounded-full transition-colors",
-                            isCompleted ? "bg-brand-green" : "bg-[#dce8ee]",
+                            isCompleted ? "bg-brand-green" : "bg-[#dce8ee]"
                           )}
                         />
                       )}
@@ -1001,7 +1053,7 @@ export default function BusinessForm({
                     }
                     className="w-full sm:w-auto"
                   >
-                    {currentStep === 0 ? "Back to Business" : "Back"}
+                    {currentStep === 0 ? "Back to Leads" : "Back"}
                   </OutlinedButton>
 
                   {isLastStep ? (
@@ -1025,9 +1077,22 @@ export default function BusinessForm({
                         value="stay"
                       >
                         <Save className="size-4" />
-                        {isSubmitting ? "Saving..." : isEditMode ? "Save changes" : "Save & add another"}
+                        {isSubmitting
+                          ? "Saving..."
+                          : isEditMode
+                          ? "Save changes"
+                          : "Save & add another"}
                       </SaveButton>
-                      {!isEditMode && <OutlinedButton type="submit" value="close" disabled={!isFormComplete || isSubmitting} className="w-full sm:w-auto">Save & close</OutlinedButton>}
+                      {!isEditMode && (
+                        <OutlinedButton
+                          type="submit"
+                          value="close"
+                          disabled={!isFormComplete || isSubmitting}
+                          className="w-full sm:w-auto"
+                        >
+                          Save & close
+                        </OutlinedButton>
+                      )}
                     </div>
                   ) : (
                     <div className="flex flex-col items-stretch gap-2 sm:items-end">
@@ -1063,7 +1128,7 @@ export default function BusinessForm({
                 onClick={handleBackToBusinesses}
                 className="w-full sm:w-auto"
               >
-                Back to Business
+                Back to Leads
               </OutlinedButton>
               <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center">
                 <OutlinedButton
@@ -1084,7 +1149,7 @@ export default function BusinessForm({
                   className="w-full sm:w-auto"
                 >
                   <Save className="size-4" />
-                  {isSubmitting ? "Saving..." : "Save Business"}
+                  {isSubmitting ? "Saving..." : "Save Lead"}
                 </SaveButton>
               </div>
             </div>
@@ -1094,7 +1159,7 @@ export default function BusinessForm({
       <ManagementConfirmDialog
         open={isDiscardDialogOpen}
         title="Discard changes?"
-        description="You have unsaved changes to this business. If you leave now, those changes will be discarded."
+        description="You have unsaved changes to this lead. If you leave now, those changes will be discarded."
         confirmLabel="Discard changes"
         onCancel={cancelDiscardChanges}
         onConfirm={discardChangesAndLeave}

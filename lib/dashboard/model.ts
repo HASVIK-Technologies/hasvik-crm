@@ -45,7 +45,7 @@ export function dashboardDates(now: Date) {
 export function dashboardFollowUpFilters(assignedTo: string, extra: Partial<FollowUpQueryFilters> = {}): FollowUpQueryFilters {
   return {
     page: 1, limit: DASHBOARD_PREVIEW_LIMIT, businessId: "", businessName: "", assignedTo,
-    assignedToName: "", status: "", type: "", fromDate: "", toDate: "", tab: "all", ...extra,
+    assignedToName: "", status: "", type: "", tagId: "", tagName: "", fromDate: "", toDate: "", tab: "all", ...extra,
   };
 }
 
