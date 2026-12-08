@@ -177,6 +177,31 @@ export function useAssignBusiness() {
   });
 }
 
+export function useUpdateBusinessDescription() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, description }: { id: string; description: string }) =>
+      updateBusinessData(id, { description }),
+    onSuccess: (_, variables) => {
+      useBusinessListStore.getState().highlightBusiness(variables.id);
+      // Show the saved text at once; the refetch below then confirms it and refreshes the activity history.
+      queryClient.setQueryData<BusinessItem | undefined>(
+        businessQueryKeys.detail(variables.id),
+        (business) => (business ? { ...business, description: variables.description } : business),
+      );
+      queryClient.invalidateQueries({ queryKey: businessQueryKeys.all });
+      toast.success("Description updated.");
+    },
+    onError: (error) => {
+      // API errors are already reported by the shared client.
+      if (!axios.isAxiosError(error)) {
+        toast.error(error instanceof Error ? error.message : "Failed to update the description.");
+      }
+    },
+  });
+}
+
 export function useBusinessKpisQuery(params: BusinessKpiParams) {
   return useQuery({
     queryKey: businessQueryKeys.kpis(params),
