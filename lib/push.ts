@@ -15,11 +15,11 @@ export async function messagingInstance() {
     const app =
         getApps()[0] ??
         initializeApp({
-            apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-            projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+            apiKey: process.env.FIREBASE_API_KEY,
+            projectId: process.env.FIREBASE_PROJECT_ID,
             messagingSenderId:
-                process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-            appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+                process.env.FIREBASE_MESSAGING_SENDER_ID,
+            appId: process.env.FIREBASE_APP_ID,
         });
 
     return getMessaging(app);
@@ -39,16 +39,16 @@ export async function enablePush() {
     const sw = await navigator.serviceWorker.register(
         '/firebase-messaging-sw.js?' +
             new URLSearchParams({
-                apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? '',
-                projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? '',
+                apiKey: process.env.FIREBASE_API_KEY ?? '',
+                projectId: process.env.FIREBASE_PROJECT_ID ?? '',
                 messagingSenderId:
-                    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? '',
-                appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? '',
+                    process.env.FIREBASE_MESSAGING_SENDER_ID ?? '',
+                appId: process.env.FIREBASE_APP_ID ?? '',
             }),
     );
 
     const token = await getToken(messaging, {
-        vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
+        vapidKey: process.env.FIREBASE_VAPID_KEY,
         serviceWorkerRegistration: sw,
     });
 
