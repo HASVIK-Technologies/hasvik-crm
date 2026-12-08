@@ -30,7 +30,7 @@ export default function NotificationBell() {
   const qc = useQueryClient();
   const router = useRouter();
   const key = ['push-inbox', user?.tenantId, user?.userId];
-  const enabled = process.env.PUSH_NOTIFICATION_ENABLED === 'true' && !!user?.tenantId && !!user?.userId;
+  const enabled = process.env.NEXT_PUBLIC_PUSH_NOTIFICATION_ENABLED === 'true' && !!user?.tenantId && !!user?.userId;
   const q = useQuery({ queryKey: [...key, page], queryFn: async () => (await apiClient.get<Inbox>('/notifications/list', { params: { page } })).data, enabled, refetchInterval: 30000 });
   useEffect(() => {
     if (!enabled) return;
