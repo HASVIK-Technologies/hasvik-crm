@@ -1,5 +1,6 @@
 "use client";
 
+import NotificationBell from "./NotificationBell";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -450,6 +451,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
             {/* User Profile in Header */}
             <div className="flex items-center gap-2.5 sm:gap-3">
+              <NotificationBell />
               {!hasvikAdmin && resolvedTenantId && (
                 <div
                   className="flex min-w-0 max-w-36 items-center gap-2 rounded-xl border border-[#e4ecf2] bg-[#f8fafc] px-2.5 py-2 sm:max-w-60 sm:px-3"

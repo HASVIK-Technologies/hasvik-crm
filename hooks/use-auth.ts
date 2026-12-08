@@ -123,6 +123,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: async () => {
       const token = useAuthStore.getState().token;
+      if(process.env.NEXT_PUBLIC_PUSH_ENABLED==='true'){try{await (await import('@/lib/push')).disablePush();}catch{}}
       useAuthStore.getState().beginLogout();
       const version = useAuthStore.getState().sessionVersion;
       rememberLogout(true);
