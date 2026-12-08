@@ -77,7 +77,7 @@ export default function TagsPage() {
       sortBy,
       sortOrder,
     }),
-    [debouncedSearch, entityFilter, page, limit, sortBy, sortOrder],
+    [debouncedSearch, entityFilter, page, limit, sortBy, sortOrder]
   );
 
   const { data, isLoading } = useTagsQuery(queryParams);
@@ -214,115 +214,112 @@ export default function TagsPage() {
           />
         </div>
 
-        {/* Actions & Filters Group */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Entity Filter Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-9 sm:h-9.5 px-3 text-xs font-medium text-slate-700 bg-white border-slate-200 rounded-none shadow-none inline-flex items-center gap-2 hover:bg-slate-50"
-              >
-                <SlidersHorizontal className="size-3.5 text-slate-500" />
-                <span>
-                  {activeTab === "ALL"
-                    ? "All Entities"
-                    : activeTab === "BUSINESS"
-                      ? "Business"
-                      : "Follow-up"}
-                </span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44 bg-white rounded-none shadow-lg">
-              <DropdownMenuItem
-                onClick={() => handleEntityFilterSelect("ALL")}
-                className="text-xs cursor-pointer"
-              >
-                All Entities
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => handleEntityFilterSelect("BUSINESS")}
-                className="text-xs cursor-pointer gap-2"
-              >
-                <Building2 className="size-3.5 text-slate-500" />
-                <span>Business</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => handleEntityFilterSelect("FOLLOW_UP")}
-                className="text-xs cursor-pointer gap-2"
-              >
-                <Calendar className="size-3.5 text-slate-500" />
-                <span>Follow-up</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+        {/* Entity Filter Dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 px-3.5 text-xs font-medium text-slate-700 bg-white border-slate-200 rounded-none shadow-none inline-flex items-center gap-2 hover:bg-slate-50"
+            >
+              <SlidersHorizontal className="size-3.5 text-slate-500" />
+              <span>
+                {activeTab === "ALL"
+                  ? "All Entities"
+                  : activeTab === "BUSINESS"
+                    ? "Business"
+                    : "Follow-up"}
+              </span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44 bg-white rounded-none shadow-lg">
+            <DropdownMenuItem
+              onClick={() => handleEntityFilterSelect("ALL")}
+              className="text-xs cursor-pointer"
+            >
+              All Entities
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleEntityFilterSelect("BUSINESS")}
+              className="text-xs cursor-pointer gap-2"
+            >
+              <Building2 className="size-3.5 text-slate-500" />
+              <span>Business</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleEntityFilterSelect("FOLLOW_UP")}
+              className="text-xs cursor-pointer gap-2"
+            >
+              <Calendar className="size-3.5 text-slate-500" />
+              <span>Follow-up</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-          {/* Columns Toggle */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-9 sm:h-9.5 px-3 text-xs font-medium text-slate-700 bg-white border-slate-200 rounded-none shadow-none inline-flex items-center gap-2 hover:bg-slate-50"
-              >
-                <Columns3 className="size-3.5 text-slate-500" />
-                <span>Columns</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44 bg-white rounded-none shadow-lg">
-              <DropdownMenuLabel className="text-xs font-semibold text-slate-700">
-                Toggle Columns
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem
-                checked={visibleColumns.name}
-                onCheckedChange={(checked) =>
-                  setVisibleColumns((prev) => ({ ...prev, name: Boolean(checked) }))
-                }
-                className="text-xs cursor-pointer"
-              >
-                Tag Name
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={visibleColumns.color}
-                onCheckedChange={(checked) =>
-                  setVisibleColumns((prev) => ({ ...prev, color: Boolean(checked) }))
-                }
-                className="text-xs cursor-pointer"
-              >
-                Color
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={visibleColumns.entity}
-                onCheckedChange={(checked) =>
-                  setVisibleColumns((prev) => ({ ...prev, entity: Boolean(checked) }))
-                }
-                className="text-xs cursor-pointer"
-              >
-                Entity
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={visibleColumns.description}
-                onCheckedChange={(checked) =>
-                  setVisibleColumns((prev) => ({ ...prev, description: Boolean(checked) }))
-                }
-                className="text-xs cursor-pointer"
-              >
-                Description
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={visibleColumns.actions}
-                onCheckedChange={(checked) =>
-                  setVisibleColumns((prev) => ({ ...prev, actions: Boolean(checked) }))
-                }
-                className="text-xs cursor-pointer"
-              >
-                Actions
-              </DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        {/* Columns Toggle */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 px-3.5 text-xs font-medium text-slate-700 bg-white border-slate-200 rounded-none shadow-none inline-flex items-center gap-2 hover:bg-slate-50"
+            >
+              <Columns3 className="size-3.5 text-slate-500" />
+              <span>Columns</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44 bg-white rounded-none shadow-lg">
+            <DropdownMenuLabel className="text-xs font-semibold text-slate-700">
+              Toggle Columns
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem
+              checked={visibleColumns.name}
+              onCheckedChange={(checked) =>
+                setVisibleColumns((prev) => ({ ...prev, name: Boolean(checked) }))
+              }
+              className="text-xs cursor-pointer"
+            >
+              Tag Name
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={visibleColumns.color}
+              onCheckedChange={(checked) =>
+                setVisibleColumns((prev) => ({ ...prev, color: Boolean(checked) }))
+              }
+              className="text-xs cursor-pointer"
+            >
+              Color
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={visibleColumns.entity}
+              onCheckedChange={(checked) =>
+                setVisibleColumns((prev) => ({ ...prev, entity: Boolean(checked) }))
+              }
+              className="text-xs cursor-pointer"
+            >
+              Entity
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={visibleColumns.description}
+              onCheckedChange={(checked) =>
+                setVisibleColumns((prev) => ({ ...prev, description: Boolean(checked) }))
+              }
+              className="text-xs cursor-pointer"
+            >
+              Description
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={visibleColumns.actions}
+              onCheckedChange={(checked) =>
+                setVisibleColumns((prev) => ({ ...prev, actions: Boolean(checked) }))
+              }
+              className="text-xs cursor-pointer"
+            >
+              Actions
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {/* Table Section */}
@@ -342,11 +339,12 @@ export default function TagsPage() {
         onAddTag={handleOpenAdd}
       />
 
-      {/* Add / Edit Tag Dialog */}
+      {/* Add / Edit Tag Drawer */}
       <TagFormDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         tagToEdit={tagToEdit}
+        existingTags={tags}
         onSubmit={handleFormSubmit}
         isSubmitting={createMutation.isPending || updateMutation.isPending}
       />
