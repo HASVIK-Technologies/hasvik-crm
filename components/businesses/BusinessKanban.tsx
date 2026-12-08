@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import RecordLink from "@/components/common/RecordLink";
-import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight, Eye, MessageSquareText, MoreVertical, Power, Pencil, UserRound, UserRoundCog } from "lucide-react";
+import { ArrowDownUp, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Eye, MessageSquareText, MoreVertical, Power, Pencil, UserRound, UserRoundCog } from "lucide-react";
 import ManagementConfirmDialog from "@/components/common/ManagementConfirmDialog";
 import ListPagination from "@/components/common/ListPagination";
 import PlainButton from "@/components/common/PlainButton";
@@ -26,6 +26,8 @@ import { useBusinessHighlight } from "@/hooks/use-business-highlight";
 import { useBusinessListStore } from "@/store/business-list-store";
 import AssignBusinessDialog from "./AssignBusinessDialog";
 import BusinessConversationHistoryDrawer from "@/components/business-details/BusinessConversationHistoryDrawer";
+import FollowUpFormDialog from "@/components/follow-ups/FollowUpFormDialog";
+import type { FollowUpOption } from "@/types/follow-up";
 import TagAssignmentPicker from "@/components/tags/TagAssignmentPicker";
 
 export default function BusinessKanban({
@@ -56,6 +58,8 @@ export default function BusinessKanban({
   const activationMutation = useUpdateBusinessStatus();
   const [activatingBusiness, setActivatingBusiness] = useState<BusinessItem | null>(null);
   const [conversationBusiness, setConversationBusiness] = useState<BusinessItem | null>(null);
+  // Held in state so the dialog's prefilled lead stays the same object while it is open.
+  const [followUpFor, setFollowUpFor] = useState<FollowUpOption | null>(null);
   const { highlightBusiness, isBusinessHighlighted } = useBusinessHighlight();
   const setKanbanScrollLeft = useBusinessListStore(
     (state) => state.setKanbanScrollLeft,
@@ -309,6 +313,7 @@ export default function BusinessKanban({
                     <Tooltip><TooltipTrigger asChild><DropdownMenuTrigger asChild onClick={(event) => event.stopPropagation()}><PlainButton size="icon-sm" aria-label={`More actions for ${business.name}`} className="size-8 text-slate-500"><MoreVertical className="size-4" /></PlainButton></DropdownMenuTrigger></TooltipTrigger><TooltipContent>More actions</TooltipContent></Tooltip>
                     <DropdownMenuContent align="end" className="w-44 bg-white" onClick={(event) => event.stopPropagation()}>
                       <DropdownMenuItem onSelect={() => setConversationBusiness(business)} className="gap-2"><MessageSquareText className="size-4" />Conversation history</DropdownMenuItem>
+                      {business.status === "Active" && <DropdownMenuItem onSelect={() => setFollowUpFor({ id: String(business.id), label: business.name })} className="gap-2"><CalendarPlus className="size-4" />Add follow-up</DropdownMenuItem>}
                       <DropdownMenuItem onSelect={() => { highlightBusiness(business.id, true); router.push(`/businesses/${business.id}`); }} className="gap-2"><Eye className="size-4" />View details</DropdownMenuItem>
                       {business.status === "Active" && <><DropdownMenuItem onSelect={() => { highlightBusiness(business.id, true); router.push(`/businesses/form/${business.id}`); }} className="gap-2"><Pencil className="size-4" />Edit lead</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setAssignmentBusiness(business)} className="gap-2"><UserRoundCog className="size-4" />{business.assignedToId ? "Reassign owner" : "Assign owner"}</DropdownMenuItem></>}
@@ -437,6 +442,7 @@ export default function BusinessKanban({
                             </Tooltip>
                             <DropdownMenuContent align="end" className="w-40 bg-white" onClick={(event) => event.stopPropagation()}>
                               <DropdownMenuItem onSelect={() => setConversationBusiness(business)} className="gap-2"><MessageSquareText className="size-4" />Conversation history</DropdownMenuItem>
+                              {business.status === "Active" && <DropdownMenuItem onSelect={() => setFollowUpFor({ id: String(business.id), label: business.name })} className="gap-2"><CalendarPlus className="size-4" />Add follow-up</DropdownMenuItem>}
                               <DropdownMenuItem onSelect={() => { highlightBusiness(business.id, true); router.push(`/businesses/${business.id}`); }} className="gap-2"><Eye className="size-4" />View details</DropdownMenuItem>
                               {business.status === "Active" && <><DropdownMenuItem onSelect={() => { highlightBusiness(business.id, true); router.push(`/businesses/form/${business.id}`); }} className="gap-2"><Pencil className="size-4" />Edit lead</DropdownMenuItem>
                               <DropdownMenuItem onSelect={() => setAssignmentBusiness(business)} className="gap-2"><UserRoundCog className="size-4" />{business.assignedToId ? "Reassign owner" : "Assign owner"}</DropdownMenuItem></>}
@@ -473,6 +479,16 @@ export default function BusinessKanban({
           if (!open) setAssignmentBusiness(null);
         }}
       />
+      {followUpFor && (
+        <FollowUpFormDialog
+          mode="create"
+          open
+          initialBusiness={followUpFor}
+          onOpenChange={(open) => {
+            if (!open) setFollowUpFor(null);
+          }}
+        />
+      )}
       <BusinessConversationHistoryDrawer
         businessId={String(conversationBusiness?.id ?? "")}
         businessName={conversationBusiness?.name ?? "Business"}
