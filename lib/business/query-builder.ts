@@ -15,6 +15,9 @@ export interface BusinessListStateFilters {
   isActive?: boolean; // undefined = All, true = Active, false = Inactive
   tagId: string;
   tagName?: string;
+  /** User id of the responsible person, or "none". The API cannot filter by it, so the page does. */
+  assigneeId: string;
+  assigneeName?: string;
 }
 
 export const DEFAULT_BUSINESS_QUERY: BusinessListStateFilters = {
@@ -29,6 +32,8 @@ export const DEFAULT_BUSINESS_QUERY: BusinessListStateFilters = {
   isActive: undefined,
   tagId: "",
   tagName: "",
+  assigneeId: "",
+  assigneeName: "",
 };
 
 /**
@@ -175,6 +180,14 @@ export function filtersToSearchParams(
     }
   }
 
+  // "owner" is the name dashboard links already use for the responsible person.
+  if (filters.assigneeId) {
+    sp.set("owner", filters.assigneeId);
+    if (filters.assigneeName) {
+      sp.set("ownerName", filters.assigneeName);
+    }
+  }
+
   return sp;
 }
 
@@ -216,5 +229,7 @@ export function searchParamsToFilters(
     isActive,
     tagId: getParam("tagId") || getParam("tagIds") || "",
     tagName: getParam("tagName") || "",
+    assigneeId: getParam("owner") || "",
+    assigneeName: getParam("ownerName") || "",
   };
 }

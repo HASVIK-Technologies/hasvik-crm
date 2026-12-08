@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef } from "react";
 import { useSearchParams, usePathname } from "next/navigation";
 import { ChartNoAxesCombined, Filter, Plus } from "lucide-react";
 import Actions from "@/components/common/Actions";
@@ -34,6 +34,8 @@ import {
   parseLeadViewFilter,
   type LeadViewFilter,
 } from "@/lib/analytics/lead-filters";
+import { UNASSIGNED } from "@/lib/analytics/metrics";
+import { countLeadKpis } from "@/lib/business/list-kpis";
 
 const EMPTY_BUSINESSES: BusinessItem[] = [];
 
@@ -54,6 +56,9 @@ function BusinessesContent() {
     isActive,
     tagId, 
     tagName, 
+    assigneeId,
+    assigneeName,
+    viewFilter: dashboardFilter,
     showStats,
     showFilters,
     view,
@@ -66,15 +71,20 @@ function BusinessesContent() {
     setStatus,
     setIsActive,
     setTag, 
+    setAssignee,
     toggleStats,
     toggleFilters,
     setView,
     resetAllFilters,
     syncFromParams,
   } = useBusinessListStore();
-  const [viewFilter, setViewFilter] = useState<LeadViewFilter>(() =>
-    parseLeadViewFilter(searchParams ?? new URLSearchParams()),
+  // Everything the API cannot filter itself: the responsible person and any dashboard drill-down.
+  const viewFilter = useMemo<LeadViewFilter>(
+    () => ({ ...dashboardFilter, owner: assigneeId || undefined }),
+    [dashboardFilter, assigneeId],
   );
+  // Picking a person is an ordinary filter; the notice is only for what came from the dashboard.
+  const fromDashboard = needsClientFilter(dashboardFilter) || assigneeId === UNASSIGNED;
   const clientMode = needsClientFilter(viewFilter);
   const loadEverything = clientMode || view === "kanban";
   const leadsQuery = useLeadsData(clientMode);
@@ -84,8 +94,11 @@ function BusinessesContent() {
     if (!hasInitializedFromUrl.current) {
       hasInitializedFromUrl.current = true;
       if (searchParams && searchParams.toString().length > 0) {
+        // A link or the browser's Back button wins over what was remembered.
         const parsed = searchParamsToFilters(searchParams);
-        syncFromParams(parsed);
+        // Status and active/inactive are sent to the API, and the owner is the "Assigned to" filter.
+        const drillDown = { ...parseLeadViewFilter(searchParams), status: undefined, isActive: undefined, owner: undefined };
+        syncFromParams({ ...parsed, viewFilter: drillDown });
       }
     }
   }, [searchParams, syncFromParams]);
@@ -106,8 +119,11 @@ function BusinessesContent() {
       isActive,
       tagId,
       tagName,
+      assigneeId,
+      assigneeName,
     });
     for (const key of CLIENT_FILTER_KEYS) {
+      if (key === "owner") continue; // already written from the "Assigned to" filter
       const value = viewFilter[key];
       if (value !== undefined && value !== false) {
         sp.set(key, value === true ? "1" : String(value));
@@ -134,6 +150,10 @@ function BusinessesContent() {
     city,
     status,
     isActive,
+    tagId,
+    tagName,
+    assigneeId,
+    assigneeName,
     viewFilter,
   ]);
 
@@ -206,10 +226,11 @@ function BusinessesContent() {
     void refetchList();
     if (clientMode) void leadsQuery.refetch();
   };
-  const resetEverything = () => {
-    setViewFilter({});
-    resetAllFilters();
-  };
+  // The API's KPI endpoint knows nothing about these filters, so count the rows that are actually shown.
+  const shownKpis = useMemo(
+    () => (clientMode ? countLeadKpis(allRows) : kpiData),
+    [clientMode, allRows, kpiData],
+  );
 
   // Active filters detection (only dropdown filters, since search bar has its own 'X' clear button)
   const hasActiveFilters = Boolean(
@@ -239,12 +260,15 @@ function BusinessesContent() {
       selectedTagId={tagId}
       selectedTagName={tagName}
       onTagSelect={setTag}
+      selectedAssigneeId={assigneeId}
+      selectedAssigneeName={assigneeId === UNASSIGNED ? "Unassigned" : assigneeName}
+      onAssigneeSelect={setAssignee}
       selectedCity={city}
       onCityChange={setCity}
       isActive={isActive}
       onIsActiveChange={setIsActive}
       hasActiveFilters={hasActiveFilters}
-      onResetFilters={resetEverything}
+      onResetFilters={resetAllFilters}
     />
   );
 
@@ -256,7 +280,7 @@ function BusinessesContent() {
       showStats={showStats}
       showFilters={showFilters}
       onToggleFilters={toggleFilters}
-      onResetFilters={resetEverything}
+      onResetFilters={resetAllFilters}
       resultCount={totalCount}
       viewSwitcher={<BusinessViewToggle value={view} onChange={setView} />}
       actions={
@@ -282,7 +306,7 @@ function BusinessesContent() {
           ]}
         />
       }
-      stats={<BusinessStats stats={kpiData} isLoading={isKpisLoading} />}
+      stats={<BusinessStats stats={shownKpis} isLoading={clientMode ? listLoading : isKpisLoading} />}
       content={
         listError ? (
           <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-12 text-center text-sm text-red-700">
@@ -297,10 +321,10 @@ function BusinessesContent() {
           </div>
         ) : (
           <div className="space-y-4">
-            {clientMode && (
+            {fromDashboard && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
                 <span>Showing records filtered by the selected dashboard metric.</span>
-                <button type="button" onClick={resetEverything} className="font-semibold underline underline-offset-2">
+                <button type="button" onClick={resetAllFilters} className="font-semibold underline underline-offset-2">
                   Clear dashboard filters
                 </button>
               </div>
@@ -330,7 +354,7 @@ function BusinessesContent() {
                 itemsPerPage={limit}
                 onPageChange={setPage}
                 onItemsPerPageChange={setLimit}
-                onClearFilters={resetEverything}
+                onClearFilters={resetAllFilters}
               />
             )}
           </div>

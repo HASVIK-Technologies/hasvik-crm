@@ -6,6 +6,7 @@ import CategoryAutocomplete from "@/components/common/CategoryAutocomplete";
 import CityAutocomplete from "@/components/common/CityAutocomplete";
 import LeadStatusSelect from "@/components/common/LeadStatusSelect";
 import TagAutocomplete from "@/components/common/TagAutocomplete";
+import AssigneeAutocomplete from "@/components/common/AssigneeAutocomplete";
 
 interface BusinessFiltersProps {
   // Category
@@ -17,16 +18,21 @@ interface BusinessFiltersProps {
   selectedStatus?: string;
   onStatusChange?: (status: string) => void;
 
-  // Tag (Slot 3)
+  // Tag
   selectedTagId?: string;
   selectedTagName?: string;
   onTagSelect?: (tagId: string, tagName?: string) => void;
 
-  // City (Slot 4 - goes to More Filters)
+  // Responsible person
+  selectedAssigneeId?: string;
+  selectedAssigneeName?: string;
+  onAssigneeSelect?: (assigneeId: string, assigneeName?: string) => void;
+
+  // City
   selectedCity?: string;
   onCityChange?: (city: string) => void;
 
-  // Active / Inactive (Slot 5 - in More Filters)
+  // Active / Inactive
   isActive?: boolean;
   onIsActiveChange?: (isActive: boolean | undefined) => void;
 
@@ -44,6 +50,9 @@ export default function BusinessFilters({
   selectedTagId = "",
   selectedTagName = "",
   onTagSelect,
+  selectedAssigneeId = "",
+  selectedAssigneeName = "",
+  onAssigneeSelect,
   selectedCity = "",
   onCityChange,
   isActive,
@@ -56,22 +65,23 @@ export default function BusinessFilters({
       onReset={onResetFilters}
       hasActiveFilters={hasActiveFilters}
       fields={[
-        // 1. All Categories
+        // The first three are shown on wide screens; the rest sit under "More Filters".
+        // 1. Responsible person
         {
-          key: "category",
-          label: "Category",
-          active: Boolean(selectedCategoryId),
-          reset: () => onCategorySelect?.("", ""),
+          key: "assignee",
+          label: "Assigned to",
+          active: Boolean(selectedAssigneeId),
+          reset: () => onAssigneeSelect?.("", ""),
           control: (
-            <CategoryAutocomplete
-              value={selectedCategoryId}
-              label={selectedCategoryName}
-              onChange={onCategorySelect}
-              placeholder="All Categories"
+            <AssigneeAutocomplete
+              value={selectedAssigneeId}
+              label={selectedAssigneeName}
+              onChange={(option) => onAssigneeSelect?.(option?.id ?? "", option?.label)}
+              placeholder="Assigned to: All"
             />
           ),
         },
-        // 2. All Leads
+        // 2. Lead status
         {
           key: "lead-status",
           label: "Lead status",
@@ -84,7 +94,7 @@ export default function BusinessFilters({
             />
           ),
         },
-        // 3. All Tags (replaces All Cities here)
+        // 3. Tag
         {
           key: "tag",
           label: "Tag",
@@ -100,7 +110,22 @@ export default function BusinessFilters({
             />
           ),
         },
-        // 4. All Cities (now in More Filters on desktop)
+        // 4. Category
+        {
+          key: "category",
+          label: "Category",
+          active: Boolean(selectedCategoryId),
+          reset: () => onCategorySelect?.("", ""),
+          control: (
+            <CategoryAutocomplete
+              value={selectedCategoryId}
+              label={selectedCategoryName}
+              onChange={onCategorySelect}
+              placeholder="All Categories"
+            />
+          ),
+        },
+        // 5. City
         {
           key: "city",
           label: "City",
@@ -114,7 +139,7 @@ export default function BusinessFilters({
             />
           ),
         },
-        // 5. Activity Status (in More Filters)
+        // 6. Activity Status (in More Filters)
         {
           key: "activity",
           label: "Activity status",
