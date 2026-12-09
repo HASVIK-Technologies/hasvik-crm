@@ -15,12 +15,14 @@ import DateTimePicker from "@/components/common/DateTimePicker";
 import FollowUpReminderSelect from "@/components/common/FollowUpReminderSelect";
 import FollowUpTypeSelect from "@/components/common/FollowUpTypeSelect";
 import FollowUpAutocomplete from "@/components/follow-ups/FollowUpAutocomplete";
+import MeetingLinkField from "@/components/follow-ups/MeetingLinkField";
+import { meetingLinkChange, toMeetingLink, usesMeetingLink } from "@/lib/follow-ups/meeting-link";
+import { confirmMeetingLink, meetingLinkErrorMessage } from "@/components/follow-ups/meeting-link-feedback";
 import SaveButton from "@/components/common/SaveButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import TagSelectionField from "@/components/tags/TagSelectionField";
 import { useCreateFollowUp, useUpdateFollowUp } from "@/hooks/use-follow-ups";
-import { getApiErrorMessage } from "@/lib/api/api-error";
 import {
   fromDateTimeLocalValue,
   toDateTimeLocalValue,
@@ -51,6 +53,7 @@ interface FormValues {
   type: FollowUpType | "";
   reminder: string;
   tagIds: string[];
+  meetingLink: string;
 }
 
 const emptyValues: FormValues = {
@@ -60,6 +63,7 @@ const emptyValues: FormValues = {
   type: "",
   reminder: "",
   tagIds: [],
+  meetingLink: "",
 };
 
 function getDefaultValues(
@@ -78,6 +82,7 @@ function getDefaultValues(
       type: (followUp.type as FollowUpType) || "CALL",
       reminder: followUp.reminder ?? minutesToReminder(followUp.reminderInMinutes) ?? "",
       tagIds: followUp.tagIds?.length ? followUp.tagIds : followUp.tags?.map((tag) => tag.id) ?? [],
+      meetingLink: followUp.meetingLink ?? "",
     };
   }
   return {
@@ -112,6 +117,7 @@ export default function FollowUpFormDialog({
 
   const selectedBusiness = useWatch({ control, name: "business" });
   const selectedTagIds = useWatch({ control, name: "tagIds" }) ?? [];
+  const selectedType = useWatch({ control, name: "type" });
   const businessQuery = useBusinessQuery(open ? followUp?.businessId ?? initialBusiness?.id ?? selectedBusiness?.id : undefined);
   const inactiveSelection = isRecordInactive(businessQuery.data) || Boolean(followUp && isFollowUpReadOnly(followUp));
   const readOnly = !businessQuery.data || inactiveSelection;
@@ -147,10 +153,14 @@ export default function FollowUpFormDialog({
         });
         const originalTagIds = followUp.tagIds?.length ? followUp.tagIds : (followUp.tags ?? []).map((tag) => tag.id);
         const tagsChanged = JSON.stringify([...values.tagIds].sort()) !== JSON.stringify([...originalTagIds].sort());
-        if (Object.keys(updates).length || tagsChanged) await updateMutation.mutateAsync({ id: followUp.id, ...updates, tagIds: tagsChanged ? values.tagIds : undefined, highlightScheduledAt: scheduledAt });
+        const meetingLink = meetingLinkChange(values.type, values.meetingLink, followUp.meetingLink);
+        if (Object.keys(updates).length || tagsChanged || meetingLink !== undefined) await updateMutation.mutateAsync({ id: followUp.id, ...updates, tagIds: tagsChanged ? values.tagIds : undefined, meetingLink, highlightScheduledAt: scheduledAt });
         toast.success("Follow-up updated successfully.");
+        if (meetingLink !== undefined) void confirmMeetingLink(followUp.id, meetingLink);
       } else {
-        await createMutation.mutateAsync({
+        const meetingLink = usesMeetingLink(values.type) ? toMeetingLink(values.meetingLink) : "";
+        const created = await createMutation.mutateAsync({
+          meetingLink: meetingLink || undefined,
           businessId: business.id,
           assignedTo: values.assignee.id,
           type: values.type,
@@ -159,11 +169,12 @@ export default function FollowUpFormDialog({
           tagIds: values.tagIds,
         });
         toast.success("Follow-up created successfully.");
+        if (meetingLink) void confirmMeetingLink(created.id, meetingLink);
       }
       onOpenChange(false);
       reset(getDefaultValues(mode, initialBusiness, followUp, initialScheduledAt));
     } catch (error: unknown) {
-      toast.error(getApiErrorMessage(error));
+      toast.error(meetingLinkErrorMessage(error));
     }
   };
 
@@ -316,6 +327,7 @@ export default function FollowUpFormDialog({
                 />
               </div>
             </div>
+            {usesMeetingLink(selectedType) && <MeetingLinkField control={control} name="meetingLink" />}
             <footer className="sticky bottom-0 z-10 -mx-5 flex flex-col-reverse justify-end gap-2 border-t border-slate-200 bg-white px-5 py-4 sm:-mx-6 sm:flex-row sm:px-6">
               <DialogPrimitive.Close asChild>
                 <Button type="button" variant="outline">Cancel</Button>
