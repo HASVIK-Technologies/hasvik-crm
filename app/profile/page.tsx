@@ -22,11 +22,8 @@ import { authQueryKeys } from "@/hooks/use-auth";
 import { getApiErrorMessage } from "@/lib/api/api-error";
 import { updateUser } from "@/lib/users/api";
 import { useAuthStore } from "@/store/auth-store";
+import { roleLabel } from "@/lib/auth/role-label";
 import type { AuthUser } from "@/types/auth";
-
-function roleLabel(role: string) {
-  return role.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
 
 export default function ProfilePage() {
   const queryClient = useQueryClient();

@@ -28,6 +28,7 @@ import { useAuthSession, useLogout, useTokenRefresh } from "@/hooks/use-auth";
 import { useTenantQuery } from "@/hooks/use-tenants";
 import { useSubscriptionsQuery } from "@/hooks/use-subscriptions";
 import { useAuthStore } from "@/store/auth-store";
+import { roleLabel } from "@/lib/auth/role-label";
 import { isSuperAdmin, isTenantAdmin } from "@/types/auth";
 import { getApiErrorMessage } from "@/lib/api/api-error";
 import {
@@ -328,7 +329,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const displayName = user?.fullName || user?.email || "Hasvik user";
   const currentPageTitle = pageDetailsForPath.title;
-  const displayRole = hasvikAdmin ? "SUPER ADMIN" : user?.role || "User";
+  const displayRole = roleLabel(hasvikAdmin ? "SUPERADMIN" : user?.role);
   const currentTenantName = tenantQuery.data?.name;
   const initials = displayName
     .split(" ")
@@ -492,7 +493,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                         {displayName}
                       </span>
                       <span className="mt-0.5 block text-[10px] font-medium text-slate-500">
-                        {hasvikAdmin ? "HASVIK Admin" : "Workspace account"}
+                        {displayRole}
                       </span>
                     </span>
                     <ChevronDown className="hidden size-3.5 text-slate-400 transition group-hover:text-slate-600 sm:block" />
@@ -518,7 +519,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       <span className="inline-flex items-center gap-1 rounded-full border border-blue-100 bg-white px-2 py-1 text-[10px] font-semibold text-primary">
                         <ShieldCheck className="size-3" />
-                        {displayRole.replaceAll("_", " ")}
+                        {displayRole}
                       </span>
                       {currentTenantName && !hasvikAdmin && (
                         <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600">
