@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuthStore } from "@/store/auth-store";
+import { roleLabel } from "@/lib/auth/role-label";
 import { isSuperAdmin, canEditManagedUser } from "@/types/auth";
 import { useTenantsQuery } from "@/hooks/use-tenants";
 import { getUserTenant } from "@/lib/users/tenant";
@@ -60,10 +61,6 @@ const roles: UserRole[] = ["ADMIN", "MANAGER", "SALES", "USER"];
 
 function userId(user: UserRecord) {
   return user._id ?? user.id ?? user.userId ?? "";
-}
-
-function roleLabel(role: string) {
-  return role.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function RoleBadge({ role }: { role: string }) {
