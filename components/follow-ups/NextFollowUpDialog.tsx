@@ -3,7 +3,7 @@
 import { useBusinessQuery } from "@/hooks/use-businesses";
 import { isRecordInactive } from "@/lib/records/activity";
 import { isFollowUpReadOnly } from "@/lib/follow-ups/actions";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Loader2, Search, X } from "lucide-react";
 import { toast } from "sonner";
@@ -11,11 +11,13 @@ import AssigneeAutocomplete from "@/components/common/AssigneeAutocomplete";
 import DateTimePicker from "@/components/common/DateTimePicker";
 import FollowUpReminderSelect from "@/components/common/FollowUpReminderSelect";
 import FollowUpTypeSelect from "@/components/common/FollowUpTypeSelect";
+import MeetingLinkField from "@/components/follow-ups/MeetingLinkField";
+import { toMeetingLink, usesMeetingLink } from "@/lib/follow-ups/meeting-link";
+import { confirmMeetingLink, meetingLinkErrorMessage } from "@/components/follow-ups/meeting-link-feedback";
 import SaveButton from "@/components/common/SaveButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCreateFollowUp } from "@/hooks/use-follow-ups";
-import { getApiErrorMessage } from "@/lib/api/api-error";
 import {
   fromDateTimeLocalValue,
   validateFutureDateTime,
@@ -39,6 +41,7 @@ interface NextFollowUpFormValues {
   scheduledAt: string;
   type: FollowUpType | "";
   reminder: string;
+  meetingLink: string;
 }
 
 const reminderOptions = FOLLOW_UP_REMINDER_OPTIONS.map((option) => ({
@@ -84,9 +87,11 @@ function NextFollowUpForm({
       scheduledAt: "",
       type: normalizeFollowUpType(followUp.type),
       reminder: "",
+      meetingLink: "",
     },
     mode: "onChange",
   });
+  const selectedType = useWatch({ control, name: "type" });
 
   const submit = async (values: NextFollowUpFormValues) => {
     if (readOnly) return;
@@ -94,7 +99,9 @@ function NextFollowUpForm({
     if (!scheduledAt || !values.assignee?.id || !values.type) return;
 
     try {
-      await mutation.mutateAsync({
+      const meetingLink = usesMeetingLink(values.type) ? toMeetingLink(values.meetingLink) : "";
+      const created = await mutation.mutateAsync({
+        meetingLink: meetingLink || undefined,
         businessId: followUp.businessId,
         assignedTo: values.assignee.id,
         type: values.type,
@@ -102,9 +109,10 @@ function NextFollowUpForm({
         reminderInMinutes: parseReminderToMinutes(values.reminder),
       });
       toast.success("Next follow-up scheduled successfully.");
+      if (meetingLink) void confirmMeetingLink(created.id, meetingLink);
       onOpenChange(false);
     } catch (error) {
-      toast.error(getApiErrorMessage(error));
+      toast.error(meetingLinkErrorMessage(error));
     }
   };
 
@@ -258,6 +266,8 @@ function NextFollowUpForm({
             />
           </div>
         </div>
+
+        {usesMeetingLink(selectedType) && <MeetingLinkField control={control} name="meetingLink" />}
 
         <footer className="sticky bottom-0 z-10 -mx-5 flex flex-col-reverse justify-end gap-2 border-t border-slate-200 bg-white px-5 py-4 sm:-mx-6 sm:flex-row sm:px-6">
           <DialogPrimitive.Close asChild>

@@ -121,9 +121,12 @@ export interface CreateFollowUpPayload {
   reminder?: string;
   reminderInMinutes?: number;
   tagIds?: string[];
+  meetingLink?: string;
 }
 
 export interface UpdateFollowUpPayload {
+  /** "" removes the link; leave undefined to keep it. */
+  meetingLink?: string;
   /** UI context for save highlighting; never included in the PATCH body. */
   highlightScheduledAt?: string;
   id: string;

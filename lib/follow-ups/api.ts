@@ -422,6 +422,7 @@ export async function createFollowUp(payload: CreateFollowUpPayload) {
     scheduledAt: payload.scheduledAt,
   };
   if (payload.tagIds?.length) body.tagIds = payload.tagIds;
+  if (payload.meetingLink) body.meetingLink = payload.meetingLink;
 
   if (reminderMinutes !== undefined) {
     body.reminderInMinutes = reminderMinutes;
@@ -461,6 +462,7 @@ export async function updateFollowUp(payload: UpdateFollowUpPayload) {
   if (payload.assignedTo) body.assignedTo = payload.assignedTo;
   if (payload.type) body.type = payload.type;
   if (payload.scheduledAt) body.scheduledAt = payload.scheduledAt;
+  if (payload.meetingLink !== undefined) body.meetingLink = payload.meetingLink;
   if (reminderMinutes !== undefined) {
     body.reminderInMinutes = reminderMinutes;
   }
@@ -604,6 +606,18 @@ export async function getFollowUpStatuses(signal?: AbortSignal) {
 export async function getFollowUp(id: string, signal?: AbortSignal) {
   const response = await apiClient.get(`/follow-ups/${id}`, { signal });
   return toFollowUpItem(unwrap<Record<string, unknown>>(response.data));
+}
+
+/**
+ * Reads the follow-up back to see whether the server really stored the link. A server that does not know the field
+ * may accept the save and quietly drop it. Returns true when it cannot tell (the read failed).
+ */
+export async function wasMeetingLinkKept(id: string, link: string): Promise<boolean> {
+  try {
+    return ((await getFollowUp(id)).meetingLink ?? "") === link;
+  } catch {
+    return true;
+  }
 }
 
 async function assertBusinessActive(id: string) {
