@@ -27,6 +27,9 @@ interface FollowUpAutocompleteProps {
   onChange: (option?: FollowUpOption) => void;
   placeholder: string;
   invalid?: boolean;
+  /** False when a selection can only be changed, not removed: hides the clear icon and the "Any ..." option. */
+  clearable?: boolean;
+  disabled?: boolean;
 }
 
 export default function FollowUpAutocomplete({
@@ -36,6 +39,8 @@ export default function FollowUpAutocomplete({
   onChange,
   placeholder,
   invalid = false,
+  clearable = true,
+  disabled = false,
 }: FollowUpAutocompleteProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -85,11 +90,13 @@ export default function FollowUpAutocomplete({
       <PopoverTrigger asChild>
         <button
           type="button"
+          disabled={disabled}
           aria-expanded={open}
           className={cn(
             "flex h-10 w-full items-center justify-between border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-slate-400 focus-visible:border-brand-blue focus-visible:ring-2 focus-visible:ring-brand-blue/15",
             value && "border-brand-blue/60 bg-blue-50/40",
             invalid && "border-red-500",
+            disabled && "cursor-wait opacity-70",
           )}
         >
           <span className="flex min-w-0 items-center gap-2">
@@ -97,18 +104,20 @@ export default function FollowUpAutocomplete({
             <span className="truncate">{displayLabel || placeholder}</span>
           </span>
           <span className="flex items-center gap-1">
-            <span
-              className={cn(
-                "rounded p-0.5 text-[#94a3b8] hover:bg-[#e2e8f0]",
-                !value && "invisible",
-              )}
-              onClick={(event) => {
-                event.stopPropagation();
-                onChange(undefined);
-              }}
-            >
-              <X className="size-3.5" />
-            </span>
+            {clearable && (
+              <span
+                className={cn(
+                  "rounded p-0.5 text-[#94a3b8] hover:bg-[#e2e8f0]",
+                  !value && "invisible",
+                )}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onChange(undefined);
+                }}
+              >
+                <X className="size-3.5" />
+              </span>
+            )}
             <ChevronDown className="size-3.5 text-[#64748b]" />
           </span>
         </button>
@@ -130,17 +139,19 @@ export default function FollowUpAutocomplete({
           </div>
         </div>
         <div className="max-h-60 overflow-y-auto p-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              onChange(undefined);
-              setOpen(false);
-            }}
-            className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs hover:bg-[#f8fafc]"
-          >
-            Any {kind === "business" ? "lead" : "team member"}
-            {!value && <Check className="size-3.5 text-primary" />}
-          </button>
+          {clearable && (
+            <button
+              type="button"
+              onClick={() => {
+                onChange(undefined);
+                setOpen(false);
+              }}
+              className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs hover:bg-[#f8fafc]"
+            >
+              Any {kind === "business" ? "lead" : "team member"}
+              {!value && <Check className="size-3.5 text-primary" />}
+            </button>
+          )}
           {isLoading ? (
             <div className="flex justify-center py-6">
               <Loader2 className="size-4 animate-spin text-primary" />

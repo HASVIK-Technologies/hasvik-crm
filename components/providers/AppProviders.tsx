@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth-store";
+import { useBusinessListStore } from "@/store/business-list-store";
 import { authEventKey, authTabId, rememberLogout, sessionController } from "@/lib/auth/session-service";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -28,6 +29,7 @@ export default function AppProviders({ children }: { children: React.ReactNode }
   const loggingOut = useAuthStore((state) => state.isLoggingOut);
   useEffect(() => {
     const unsubscribe = useAuthStore.subscribe((state, previous) => {
+      if (state.isLoggingOut && !previous.isLoggingOut) useBusinessListStore.getState().resetListState();
       if (state.sessionVersion !== previous.sessionVersion) {
         void queryClient.cancelQueries();
         queryClient.removeQueries();

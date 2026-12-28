@@ -9,6 +9,8 @@ interface AssigneeAutocompleteProps {
   onChange: (option?: FollowUpOption) => void;
   placeholder?: string;
   invalid?: boolean;
+  clearable?: boolean;
+  disabled?: boolean;
 }
 
 export default function AssigneeAutocomplete({
@@ -17,6 +19,8 @@ export default function AssigneeAutocomplete({
   onChange,
   placeholder = "Select team member",
   invalid = false,
+  clearable = true,
+  disabled = false,
 }: AssigneeAutocompleteProps) {
   return (
     <FollowUpAutocomplete
@@ -26,6 +30,8 @@ export default function AssigneeAutocomplete({
       onChange={onChange}
       placeholder={placeholder}
       invalid={invalid}
+      clearable={clearable}
+      disabled={disabled}
     />
   );
 }

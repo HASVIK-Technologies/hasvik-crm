@@ -92,6 +92,8 @@ export interface FollowUpFilters {
   assignedToName: string;
   status: string;
   type: string;
+  tagId: string; // Add
+  tagName: string; // Add
   fromDate: string;
   toDate: string;
   tab: "all" | "today" | "upcoming" | "overdue";
@@ -101,6 +103,7 @@ export type FollowUpQueryFilters = Omit<FollowUpFilters, "page" | "limit"> & {
   page?: number;
   limit?: number;
   isCalendarView?: boolean;
+  tagIds?: string; // Add
 };
 
 export interface FollowUpKpis {
@@ -119,9 +122,12 @@ export interface CreateFollowUpPayload {
   reminder?: string;
   reminderInMinutes?: number;
   tagIds?: string[];
+  meetingLink?: string;
 }
 
 export interface UpdateFollowUpPayload {
+  /** "" removes the link; leave undefined to keep it. */
+  meetingLink?: string;
   /** UI context for save highlighting; never included in the PATCH body. */
   highlightScheduledAt?: string;
   id: string;

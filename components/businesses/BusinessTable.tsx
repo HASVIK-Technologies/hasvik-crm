@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  CalendarPlus,
   ArrowDownUp,
   ChevronDown,
   MoreVertical,
@@ -17,6 +18,8 @@ import {
   UserRoundCog,
   MessageSquareText,
 } from "lucide-react";
+import FollowUpFormDialog from "@/components/follow-ups/FollowUpFormDialog";
+import type { FollowUpOption } from "@/types/follow-up";
 import OutlinedButton from "@/components/common/OutlinedButton";
 import PlainButton from "@/components/common/PlainButton";
 import PrimaryButton from "@/components/common/PrimaryButton";
@@ -128,6 +131,8 @@ export default function BusinessTable({
   const router = useRouter();
   const [statusModalBusiness, setStatusModalBusiness] = useState<BusinessItem | null>(null);
   const [assignmentBusiness, setAssignmentBusiness] = useState<BusinessItem | null>(null);
+  // Held in state so the dialog's prefilled lead stays the same object while it is open.
+  const [followUpFor, setFollowUpFor] = useState<FollowUpOption | null>(null);
   const [conversationBusiness, setConversationBusiness] = useState<BusinessItem | null>(null);
   const updateStatusMutation = useUpdateBusinessStatus();
   const { highlightBusiness, isBusinessHighlighted } = useBusinessHighlight();
@@ -375,6 +380,11 @@ export default function BusinessTable({
                         <DropdownMenuContent align="end" className="w-44 bg-white" onClick={(e) => e.stopPropagation()}>
                           <DropdownMenuItem onSelect={() => setConversationBusiness(item)} className="cursor-pointer gap-2 text-xs"><MessageSquareText className="size-3.5" /><span>Conversation history</span></DropdownMenuItem>
                           {item.status === "Active" && (
+                            <DropdownMenuItem onSelect={() => setFollowUpFor({ id: String(item.id), label: item.name })} className="cursor-pointer gap-2 text-xs">
+                              <CalendarPlus className="size-3.5" /> <span>Add Follow-up</span>
+                            </DropdownMenuItem>
+                          )}
+                          {item.status === "Active" && (
                             <>
                               <DropdownMenuItem
                                 onClick={(e) => {
@@ -602,6 +612,11 @@ export default function BusinessTable({
                           <DropdownMenuContent align="end" className="w-44 bg-white" onClick={(e) => e.stopPropagation()}>
                             <DropdownMenuItem onSelect={() => setConversationBusiness(item)} className="cursor-pointer gap-2 text-xs"><MessageSquareText className="size-3.5" /><span>Conversation history</span></DropdownMenuItem>
                             {item.status === "Active" && (
+                              <DropdownMenuItem onSelect={() => setFollowUpFor({ id: String(item.id), label: item.name })} className="cursor-pointer gap-2 text-xs">
+                                <CalendarPlus className="size-3.5" /> <span>Add Follow-up</span>
+                              </DropdownMenuItem>
+                            )}
+                            {item.status === "Active" && (
                               <>
                                 <DropdownMenuItem
                                   onClick={(e) => {
@@ -760,6 +775,16 @@ export default function BusinessTable({
           if (!open) setAssignmentBusiness(null);
         }}
       />
+      {followUpFor && (
+        <FollowUpFormDialog
+          mode="create"
+          open
+          initialBusiness={followUpFor}
+          onOpenChange={(open) => {
+            if (!open) setFollowUpFor(null);
+          }}
+        />
+      )}
       <BusinessConversationHistoryDrawer
         businessId={String(conversationBusiness?.id ?? "")}
         businessName={conversationBusiness?.name ?? "Business"}
