@@ -19,7 +19,12 @@ import {
   X,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
+import RichTextEditor from "@/components/common/RichTextEditor";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  formatActivityLogNote,
+  richTextToPlainText,
+} from "@/lib/notes/rich-text";
 import {
   Select,
   SelectContent,
@@ -414,15 +419,12 @@ export default function LogFollowUpActivityModal({
       const selectedOutcome = outcomes.find((o) => o.id === outcome);
       const selectedIntent = CUSTOMER_INTENTS.find((i) => i.id === intent);
 
-      const noteLines: string[] = [];
-      noteLines.push(`[${title}] Outcome: ${selectedOutcome?.label ?? outcome}`);
-      if (selectedIntent) {
-        noteLines.push(`Customer Intent: ${selectedIntent.label}`);
-      }
-      if (notes.trim()) {
-        noteLines.push(`Notes: ${notes.trim()}`);
-      }
-      const noteContent = noteLines.join("\n");
+      const noteContent = formatActivityLogNote({
+        title,
+        outcome: selectedOutcome?.label ?? outcome,
+        intent: selectedIntent?.label,
+        notesHtml: notes,
+      });
 
       // 1. Create Follow-up note / activity log
       await createNoteMutation.mutateAsync({
@@ -465,7 +467,7 @@ export default function LogFollowUpActivityModal({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs transition-opacity data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
-          className="fixed left-1/2 top-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 sm:p-7 shadow-2xl transition-all duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 focus:outline-none"
+          className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 sm:p-7 shadow-2xl transition-all duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 focus:outline-none"
         >
           {/* Header */}
           <div className="flex items-center justify-between pb-4">
@@ -583,19 +585,15 @@ export default function LogFollowUpActivityModal({
                 <span className="h-4 w-1 rounded-full bg-[#0066ff]" />
                 <span className="text-sm font-bold text-[#0f172a]">Notes</span>
               </div>
-              <div className="relative rounded-xl border border-[#cbd5e1] bg-white p-3 shadow-2xs focus-within:border-[#0066ff] focus-within:ring-1 focus-within:ring-[#0066ff] transition-all">
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value.slice(0, 500))}
-                  placeholder="Add your conversation notes here..."
-                  maxLength={500}
-                  rows={3}
-                  className="w-full bg-transparent p-0 text-sm text-[#0f172a] placeholder:text-slate-400 focus:outline-none resize-none leading-relaxed border-none"
-                />
-                <div className="pt-1 text-right text-xs text-slate-400">
-                  {notes.length} / 500
-                </div>
-              </div>
+              <RichTextEditor
+                value={notes}
+                onChange={setNotes}
+                placeholder="Add your conversation notes here..."
+                ariaLabel="Activity notes"
+                minHeightClassName="min-h-24"
+                maxCharacters={500}
+                disabled={isSubmitting}
+              />
             </div>
 
             {/* Mark as Completed */}
@@ -628,7 +626,7 @@ export default function LogFollowUpActivityModal({
             <button
               type="button"
               onClick={handleSaveActivity}
-              disabled={isSubmitting || !outcome}
+              disabled={isSubmitting || !outcome || richTextToPlainText(notes).length > 500}
               className="flex items-center gap-2 rounded-xl bg-[#0066ff] hover:bg-[#0052cc] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors disabled:opacity-50"
             >
               {isSubmitting ? (

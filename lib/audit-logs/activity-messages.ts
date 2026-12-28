@@ -1,3 +1,5 @@
+import { isRichTextHtml } from "../notes/rich-text.ts";
+
 type SavedField = { field: string; label: string; value: string };
 
 export function getActivityMessages(action: string, fields: SavedField[], entityLabel = "Lead"): string[] {
@@ -22,6 +24,9 @@ export function getActivityMessages(action: string, fields: SavedField[], entity
     }
     if (cleared) return `${label} cleared`;
     if (["description", "location", "phoneNumbers", "whatsappNumbers", "address", "website"].includes(field)) {
+      return `${label} updated`;
+    }
+    if ((field === "notes" || field === "content") && isRichTextHtml(value)) {
       return `${label} updated`;
     }
     return `${label} changed to ${value}`;
