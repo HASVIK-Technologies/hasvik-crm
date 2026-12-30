@@ -7,10 +7,12 @@ import { isFollowUpReadOnly } from "@/lib/follow-ups/actions";
 import { useState, type FormEvent } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Loader2,
   MessageSquareText,
+  Pencil,
   Send,
   ShieldCheck,
   X,
@@ -18,12 +20,18 @@ import {
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/api/api-error";
 import SaveButton from "@/components/common/SaveButton";
+import RichTextContent from "@/components/common/RichTextContent";
+import RichTextEditor from "@/components/common/RichTextEditor";
 import {
   useCreateFollowUpNote,
   useFollowUpNotesQuery,
+  useUpdateFollowUpNote,
 } from "@/hooks/use-follow-up-notes";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import {
+  isRichTextEmpty,
+  normalizeNoteContentForSave,
+} from "@/lib/notes/rich-text";
 import type { FollowUpNote } from "@/types/follow-up";
 
 const PAGE_SIZE = 10;
@@ -38,25 +46,126 @@ function formatNoteDate(value: string) {
   }).format(date);
 }
 
-function NoteEntry({ note }: { note: FollowUpNote }) {
+function NoteEntry({
+  note,
+  followUpId,
+  readOnly,
+}: {
+  note: FollowUpNote;
+  followUpId: string;
+  readOnly: boolean;
+}) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState(note.content);
+  const updateMutation = useUpdateFollowUpNote();
   const edited =
     new Date(note.updatedAt).getTime() > new Date(note.createdAt).getTime();
 
+  const startEditing = () => {
+    setDraft(note.content);
+    setIsEditing(true);
+  };
+
+  const cancelEditing = () => {
+    setDraft(note.content);
+    setIsEditing(false);
+  };
+
+  const saveEdit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalized = normalizeNoteContentForSave(draft);
+    if (readOnly || !normalized || updateMutation.isPending) return;
+
+    try {
+      await updateMutation.mutateAsync({
+        noteId: note.id,
+        content: normalized,
+        followUpId,
+      });
+      setIsEditing(false);
+      toast.success("Note updated.");
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    }
+  };
+
   return (
     <article className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
-      <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
-        {note.content}
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
-        <span>{formatNoteDate(note.createdAt)}</span>
-        {edited && <span aria-label="Edited">· Edited</span>}
-        {note.createdByName && <span>· {note.createdByName}</span>}
+      {isEditing ? (
+        <form onSubmit={(event) => void saveEdit(event)} className="space-y-2.5">
+          <label htmlFor={`edit-follow-up-note-${note.id}`} className="sr-only">
+            Edit note
+          </label>
+          <RichTextEditor
+            id={`edit-follow-up-note-${note.id}`}
+            value={draft}
+            onChange={setDraft}
+            ariaLabel="Edit note"
+            placeholder="Update your note..."
+            minHeightClassName="min-h-24"
+            disabled={updateMutation.isPending}
+            autoFocus
+          />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={updateMutation.isPending}
+              onClick={cancelEditing}
+            >
+              Cancel
+            </Button>
+            <SaveButton
+              type="submit"
+              size="sm"
+              disabled={isRichTextEmpty(draft) || updateMutation.isPending}
+              className="h-8 gap-1.5 px-3 text-xs"
+            >
+              {updateMutation.isPending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Check className="size-3.5" />
+              )}
+              Save changes
+            </SaveButton>
+          </div>
+        </form>
+      ) : (
+        <RichTextContent content={note.content} className="text-slate-700" />
+      )}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+          <span>{formatNoteDate(note.createdAt)}</span>
+          {edited && <span aria-label="Edited">· Edited</span>}
+          {note.createdByName && <span>· {note.createdByName}</span>}
+        </div>
+        {!readOnly && !isEditing && (
+          <button
+            type="button"
+            onClick={startEditing}
+            aria-label="Edit note"
+            title="Edit note"
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/30"
+          >
+            <Pencil className="size-3" />
+            <span>Edit</span>
+          </button>
+        )}
       </div>
     </article>
   );
 }
 
-function FollowUpNotesPanel({ followUpId, readOnly = false, businessContext }: { followUpId: string; readOnly?: boolean; businessContext?: { businessId: string; scheduledAt: string; status: string } }) {
+function FollowUpNotesPanel({
+  followUpId,
+  readOnly = false,
+  businessContext,
+}: {
+  followUpId: string;
+  readOnly?: boolean;
+  businessContext?: { businessId: string; scheduledAt: string; status: string };
+}) {
   const [page, setPage] = useState(1);
   const [content, setContent] = useState("");
   const notesQuery = useFollowUpNotesQuery(followUpId, page);
@@ -70,13 +179,13 @@ function FollowUpNotesPanel({ followUpId, readOnly = false, businessContext }: {
 
   const addNote = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmedContent = content.trim();
-    if (readOnly || !trimmedContent || createMutation.isPending) return;
+    const normalizedContent = normalizeNoteContentForSave(content);
+    if (readOnly || !normalizedContent || createMutation.isPending) return;
 
     try {
       await createMutation.mutateAsync({
         followUpId,
-        content: trimmedContent,
+        content: normalizedContent,
         businessContext,
       });
       setContent("");
@@ -106,37 +215,40 @@ function FollowUpNotesPanel({ followUpId, readOnly = false, businessContext }: {
         </div>
       </div>
 
-      {!readOnly && <form onSubmit={(event) => void addNote(event)} className="mt-6">
-        <label htmlFor={`follow-up-note-${followUpId}`} className="sr-only">
-          Add a note to this follow-up
-        </label>
-        <Textarea
-          id={`follow-up-note-${followUpId}`}
-          value={content}
-          onChange={(event) => setContent(event.target.value)}
-          placeholder="Write an update or capture an important detail..."
-          className="min-h-24 resize-y rounded-xl border-slate-200 bg-white text-sm"
-          disabled={createMutation.isPending}
-        />
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <p className="flex items-center gap-1.5 text-xs text-slate-400">
-            <ShieldCheck className="size-3.5 text-brand-green-strong" />
-            Notes are saved to this follow-up.
-          </p>
-          <SaveButton
-            type="submit"
-            disabled={!content.trim() || createMutation.isPending}
-            className="gap-2"
-          >
-            {createMutation.isPending ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Send className="size-4" />
-            )}
-            Add note
-          </SaveButton>
-        </div>
-      </form>}
+      {!readOnly && (
+        <form onSubmit={(event) => void addNote(event)} className="mt-6">
+          <label htmlFor={`follow-up-note-${followUpId}`} className="sr-only">
+            Add a note to this follow-up
+          </label>
+          <RichTextEditor
+            id={`follow-up-note-${followUpId}`}
+            value={content}
+            onChange={setContent}
+            ariaLabel="Add a note to this follow-up"
+            placeholder="Write an update or capture an important detail..."
+            minHeightClassName="min-h-28"
+            disabled={createMutation.isPending}
+          />
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+            <p className="flex items-center gap-1.5 text-xs text-slate-400">
+              <ShieldCheck className="size-3.5 text-brand-green-strong" />
+              Notes are saved to this follow-up.
+            </p>
+            <SaveButton
+              type="submit"
+              disabled={isRichTextEmpty(content) || createMutation.isPending}
+              className="gap-2"
+            >
+              {createMutation.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Send className="size-4" />
+              )}
+              Add note
+            </SaveButton>
+          </div>
+        </form>
+      )}
 
       <div className="mt-6 border-t border-slate-200 pt-5">
         {notesQuery.isLoading ? (
@@ -171,7 +283,12 @@ function FollowUpNotesPanel({ followUpId, readOnly = false, businessContext }: {
           <>
             <div className="space-y-3">
               {items.map((note) => (
-                <NoteEntry key={note.id} note={note} />
+                <NoteEntry
+                  key={note.id}
+                  note={note}
+                  followUpId={followUpId}
+                  readOnly={readOnly}
+                />
               ))}
             </div>
             <div className="mt-4 flex items-center justify-between gap-3">
@@ -215,8 +332,22 @@ function FollowUpNotesPanel({ followUpId, readOnly = false, businessContext }: {
   );
 }
 
-export function FollowUpNotes({ followUpId, readOnly = false, businessContext }: { followUpId: string; readOnly?: boolean; businessContext?: { businessId: string; scheduledAt: string; status: string } }) {
-  return <FollowUpNotesPanel followUpId={followUpId} readOnly={readOnly} businessContext={businessContext} />;
+export function FollowUpNotes({
+  followUpId,
+  readOnly = false,
+  businessContext,
+}: {
+  followUpId: string;
+  readOnly?: boolean;
+  businessContext?: { businessId: string; scheduledAt: string; status: string };
+}) {
+  return (
+    <FollowUpNotesPanel
+      followUpId={followUpId}
+      readOnly={readOnly}
+      businessContext={businessContext}
+    />
+  );
 }
 
 export function FollowUpNotesDialog({
@@ -234,7 +365,19 @@ export function FollowUpNotesDialog({
 }) {
   const followUpQuery = useFollowUpQuery(open ? followUpId : undefined);
   const businessQuery = useBusinessQuery(open ? followUpQuery.data?.businessId : undefined);
-  const cannotWrite = readOnly || !businessQuery.data || isRecordInactive(businessQuery.data) || Boolean(followUpQuery.data && isFollowUpReadOnly(followUpQuery.data));
+  const cannotWrite =
+    readOnly ||
+    !businessQuery.data ||
+    isRecordInactive(businessQuery.data) ||
+    Boolean(followUpQuery.data && isFollowUpReadOnly(followUpQuery.data));
+  const businessContext = followUpQuery.data
+    ? {
+        businessId: followUpQuery.data.businessId,
+        scheduledAt: followUpQuery.data.scheduledAt,
+        status: String(followUpQuery.data.status),
+      }
+    : undefined;
+
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -260,8 +403,23 @@ export function FollowUpNotesDialog({
               </button>
             </DialogPrimitive.Close>
           </header>
-          <div className="px-4 py-4 sm:px-6">{followUpId && open && <FollowUpNotesPanel key={followUpId} followUpId={followUpId} readOnly={cannotWrite} />}</div>
-          <footer className="sticky bottom-0 z-10 flex justify-end border-t border-slate-200 bg-white px-4 py-3 sm:px-6"><DialogPrimitive.Close asChild><Button type="button" variant="outline" className="rounded-none">Close</Button></DialogPrimitive.Close></footer>
+          <div className="px-4 py-4 sm:px-6">
+            {followUpId && open && (
+              <FollowUpNotesPanel
+                key={followUpId}
+                followUpId={followUpId}
+                readOnly={cannotWrite}
+                businessContext={businessContext}
+              />
+            )}
+          </div>
+          <footer className="sticky bottom-0 z-10 flex justify-end border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
+            <DialogPrimitive.Close asChild>
+              <Button type="button" variant="outline" className="rounded-none">
+                Close
+              </Button>
+            </DialogPrimitive.Close>
+          </footer>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

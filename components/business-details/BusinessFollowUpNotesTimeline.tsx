@@ -5,10 +5,12 @@ import { useState, type FormEvent } from "react";
 import { CalendarClock, ChevronLeft, ChevronRight, Loader2, MessageSquareText, RefreshCw, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import RichTextContent from "@/components/common/RichTextContent";
+import RichTextEditor from "@/components/common/RichTextEditor";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useBusinessFollowUpNotesPageQuery, useCreateFollowUpNote } from "@/hooks/use-follow-up-notes";
 import { getApiErrorMessage } from "@/lib/api/api-error";
+import { isRichTextEmpty, normalizeNoteContentForSave } from "@/lib/notes/rich-text";
 
 function formatTimestamp(value: string, options: Intl.DateTimeFormatOptions) {
   const date = new Date(value);
@@ -39,13 +41,13 @@ export default function BusinessFollowUpNotesTimeline({ businessId, showHeader =
 
   const addNote = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmedContent = content.trim();
-    if (!activeFollowUp || activeFollowUp.readOnly || !trimmedContent || createNote.isPending) return;
+    const normalizedContent = normalizeNoteContentForSave(content);
+    if (!activeFollowUp || activeFollowUp.readOnly || !normalizedContent || createNote.isPending) return;
 
     try {
       await createNote.mutateAsync({
         followUpId: activeFollowUp.id,
-        content: trimmedContent,
+        content: normalizedContent,
         businessContext: {
           businessId,
           scheduledAt: activeFollowUp.scheduledAt,
@@ -72,16 +74,17 @@ export default function BusinessFollowUpNotesTimeline({ businessId, showHeader =
       </header>}
 
       {activeFollowUp && !activeFollowUp.readOnly && <form onSubmit={(event) => void addNote(event)} className="border-b border-slate-100 px-5 py-4 sm:px-6">
-        <Textarea
+        <RichTextEditor
           id={`business-follow-up-note-${activeFollowUp.id}`}
           value={content}
-          onChange={(event) => setContent(event.target.value)}
+          onChange={setContent}
+          ariaLabel="Add follow-up note"
           placeholder="Write your notes here"
-          className="min-h-20 resize-y rounded-xl border-slate-200 bg-white text-sm"
+          minHeightClassName="min-h-24"
           disabled={createNote.isPending}
         />
         <div className="mt-2 flex justify-end">
-          <Button type="submit" disabled={!content.trim() || createNote.isPending} className="gap-2">
+          <Button type="submit" disabled={isRichTextEmpty(content) || createNote.isPending} className="gap-2">
             {createNote.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
             Add note
           </Button>
@@ -120,7 +123,7 @@ export default function BusinessFollowUpNotesTimeline({ businessId, showHeader =
                 {group.notes.map((note) => (
                   <article key={note.id} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-slate-300 sm:p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <p className="min-w-0 whitespace-pre-wrap break-words text-sm font-medium leading-6 text-slate-900">{note.content}</p>
+                      <RichTextContent content={note.content} className="min-w-0 flex-1 text-slate-900" />
                       <div className="ml-auto flex shrink-0 items-center gap-2">
                         <time dateTime={note.createdAt} className="text-xs font-normal text-slate-400">{formatTimestamp(note.createdAt, { hour: "numeric", minute: "2-digit" })}</time>
                       </div>

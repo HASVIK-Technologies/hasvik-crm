@@ -20,8 +20,13 @@ import { toast } from "sonner";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import RichTextContent from "@/components/common/RichTextContent";
+import RichTextEditor from "@/components/common/RichTextEditor";
 import { useBusinessFollowUpsQuery } from "@/hooks/use-business-get-follow-ups";
+import {
+  isRichTextEmpty,
+  normalizeNoteContentForSave,
+} from "@/lib/notes/rich-text";
 import {
   useCreateFollowUpNote,
   useDeleteFollowUpNote,
@@ -414,11 +419,11 @@ export default function FollowUpConversationTimeline({
   };
 
   const handleSaveModalNote = async () => {
-    const trimmed = modalNoteContent.trim();
-    if (!trimmed || !addModalFollowUpId) return;
+    const normalized = normalizeNoteContentForSave(modalNoteContent);
+    if (!normalized || !addModalFollowUpId) return;
 
     const noteTypeLabel = NOTE_TYPE_CONFIG[modalNoteType].title;
-    const taggedPayload = `[${noteTypeLabel}] ${trimmed}`;
+    const taggedPayload = `[${noteTypeLabel}] ${normalized}`;
 
     try {
       if (!addModalFollowUpId.startsWith("demo-")) {
@@ -435,7 +440,7 @@ export default function FollowUpConversationTimeline({
         followUpId: addModalFollowUpId,
         type: modalNoteType,
         title: noteTypeLabel,
-        content: trimmed,
+        content: normalized,
         createdAt: new Date().toISOString(),
         userName: assignee,
         userInitials: getInitials(assignee),
@@ -455,11 +460,11 @@ export default function FollowUpConversationTimeline({
 
   // Quick Note Composer (Notes Tab)
   const handleSaveQuickNote = async () => {
-    const trimmed = quickNoteContent.trim();
-    if (!trimmed) return;
+    const normalized = normalizeNoteContentForSave(quickNoteContent);
+    if (!normalized) return;
 
     const noteTypeLabel = NOTE_TYPE_CONFIG[quickNoteType].title;
-    const taggedPayload = `[${noteTypeLabel}] ${trimmed}`;
+    const taggedPayload = `[${noteTypeLabel}] ${normalized}`;
 
     try {
       await createNoteMutation.mutateAsync({
@@ -473,7 +478,7 @@ export default function FollowUpConversationTimeline({
         followUpId: followUp.id,
         type: quickNoteType,
         title: noteTypeLabel,
-        content: trimmed,
+        content: normalized,
         createdAt: new Date().toISOString(),
         userName: assignee,
         userInitials: getInitials(assignee),
@@ -499,11 +504,11 @@ export default function FollowUpConversationTimeline({
 
   const handleSaveEditNote = async () => {
     if (!editingActivity) return;
-    const trimmed = editContent.trim();
-    if (!trimmed) return;
+    const normalized = normalizeNoteContentForSave(editContent);
+    if (!normalized) return;
 
     const noteTypeLabel = NOTE_TYPE_CONFIG[editType].title;
-    const taggedPayload = `[${noteTypeLabel}] ${trimmed}`;
+    const taggedPayload = `[${noteTypeLabel}] ${normalized}`;
 
     try {
       const isRealBackendNote =
@@ -527,7 +532,7 @@ export default function FollowUpConversationTimeline({
           ...editingActivity,
           type: editType,
           title: noteTypeLabel,
-          content: trimmed,
+          content: normalized,
         });
         return next;
       });
@@ -761,9 +766,10 @@ export default function FollowUpConversationTimeline({
                                         {formatActivityTimestamp(activity.createdAt)}
                                       </time>
                                     </div>
-                                    <p className="mt-1 text-xs leading-relaxed text-slate-600 break-words whitespace-pre-wrap">
-                                      {activity.content}
-                                    </p>
+                                    <RichTextContent
+                                      content={activity.content}
+                                      className="mt-1 text-xs leading-relaxed text-slate-600"
+                                    />
                                   </div>
 
                                   {/* Right side: Employee Avatar + Name + Edit/Delete */}
@@ -879,18 +885,20 @@ export default function FollowUpConversationTimeline({
                   );
                 })}
               </div>
-              <Textarea
+              <RichTextEditor
                 id="quick-note-textarea"
                 value={quickNoteContent}
-                onChange={(e) => setQuickNoteContent(e.target.value)}
+                onChange={setQuickNoteContent}
+                ariaLabel="Add note to current follow-up"
                 placeholder="Write an update, proposal notes, or key discussion points..."
-                className="min-h-20 resize-y rounded-lg border-slate-200 bg-white text-xs"
+                minHeightClassName="min-h-24"
+                disabled={createNoteMutation.isPending}
               />
               <div className="mt-2.5 flex justify-end">
                 <Button
                   type="button"
                   onClick={() => void handleSaveQuickNote()}
-                  disabled={!quickNoteContent.trim() || createNoteMutation.isPending}
+                  disabled={isRichTextEmpty(quickNoteContent) || createNoteMutation.isPending}
                   className="h-8 gap-1.5 bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
                   <Send className="size-3.5" />
@@ -928,9 +936,10 @@ export default function FollowUpConversationTimeline({
                         {formatActivityTimestamp(note.createdAt)}
                       </time>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-slate-700 whitespace-pre-wrap break-words">
-                      {parsed.cleanContent}
-                    </p>
+                    <RichTextContent
+                      content={parsed.cleanContent}
+                      className="mt-2 text-xs leading-relaxed text-slate-700"
+                    />
                     <div className="mt-2.5 flex items-center justify-between text-xs text-slate-400">
                       <span>By {note.createdByName || "User"}</span>
                       {!readOnly && (
@@ -1041,12 +1050,14 @@ export default function FollowUpConversationTimeline({
                 <label htmlFor="new-note-modal-textarea" className="block text-xs font-bold text-slate-700 mb-1.5">
                   Note Description
                 </label>
-                <Textarea
+                <RichTextEditor
                   id="new-note-modal-textarea"
                   value={modalNoteContent}
-                  onChange={(e) => setModalNoteContent(e.target.value)}
+                  onChange={setModalNoteContent}
+                  ariaLabel="Note Description"
                   placeholder="Enter details of conversation, requirements, or agreed next steps..."
-                  className="min-h-28 resize-y text-xs"
+                  minHeightClassName="min-h-28"
+                  disabled={createNoteMutation.isPending}
                 />
               </div>
             </div>
@@ -1065,7 +1076,7 @@ export default function FollowUpConversationTimeline({
                 type="button"
                 size="sm"
                 onClick={() => void handleSaveModalNote()}
-                disabled={!modalNoteContent.trim() || createNoteMutation.isPending}
+                disabled={isRichTextEmpty(modalNoteContent) || createNoteMutation.isPending}
                 className="bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700"
               >
                 Save Note
@@ -1131,11 +1142,13 @@ export default function FollowUpConversationTimeline({
                 <label htmlFor="edit-note-modal-textarea" className="block text-xs font-bold text-slate-700 mb-1.5">
                   Note Description
                 </label>
-                <Textarea
+                <RichTextEditor
                   id="edit-note-modal-textarea"
                   value={editContent}
-                  onChange={(e) => setEditContent(e.target.value)}
-                  className="min-h-28 resize-y text-xs"
+                  onChange={setEditContent}
+                  ariaLabel="Note Description"
+                  minHeightClassName="min-h-28"
+                  disabled={updateNoteMutation.isPending}
                 />
               </div>
             </div>
@@ -1154,7 +1167,7 @@ export default function FollowUpConversationTimeline({
                 type="button"
                 size="sm"
                 onClick={() => void handleSaveEditNote()}
-                disabled={!editContent.trim() || updateNoteMutation.isPending}
+                disabled={isRichTextEmpty(editContent) || updateNoteMutation.isPending}
                 className="bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700"
               >
                 Update Note
