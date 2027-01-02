@@ -488,12 +488,16 @@ export default function RichTextEditor({
   });
 
   useEffect(() => {
-    if (!editor) return;
-    editor.setEditable(!disabled);
+    if (!editor || editor.isDestroyed) return;
+    if (editor.options.editable !== !disabled) {
+      // Pass emitUpdate=false so toggling disabled during submit never fires
+      // a stale onUpdate that overwrites a parent form reset (e.g. setContent("")).
+      editor.setEditable(!disabled, false);
+    }
   }, [editor, disabled]);
 
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     const normalizedIncoming = richTextToEditableHtml(value);
     const normalizedLast = richTextToEditableHtml(lastEmittedRef.current);
     if (value === lastEmittedRef.current || normalizedIncoming === normalizedLast) {
