@@ -21,8 +21,10 @@ import { getDummyConversations } from "@/lib/follow-ups/dummy-conversations";
 import { formatFollowUpType } from "@/lib/business/form-options";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { FollowUpNotesDialog } from "@/components/follow-ups/FollowUpNotes";
+import RichTextContent from "@/components/common/RichTextContent";
 import RecordLink from "@/components/common/RecordLink";
 import { Button } from "@/components/ui/button";
+import { isRichTextEmpty } from "@/lib/notes/rich-text";
 import type { FollowUpItem } from "@/types/follow-up";
 
 export interface PreviousFollowUpsHistoryProps {
@@ -264,7 +266,7 @@ export default function PreviousFollowUpsHistory({
             {itemsToDisplay.map((item, index) => {
               const visual = getTypeVisual(item.type);
               const Icon = visual.icon;
-              const hasNotes = Boolean(item.notes && item.notes.trim());
+              const hasNotes = !isRichTextEmpty(item.notes);
 
               return (
                 <li
@@ -332,9 +334,7 @@ export default function PreviousFollowUpsHistory({
                           <MessageSquareText className="size-3 text-primary/70" />
                           <span>Conversation Summary</span>
                         </div>
-                        <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-800 [overflow-wrap:anywhere]">
-                          {item.notes}
-                        </p>
+                        <RichTextContent content={item.notes} className="text-slate-800" />
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs italic text-slate-400">
